@@ -1,137 +1,27 @@
-<div align="center">
-
 # ServerDeck
 
-**Kelola server lewat browser: file, terminal, otomasi, Docker, storage, dan agent AI, tanpa menyerahkan data kamu ke siapa pun.**
+A web app for managing Linux and Windows servers over SSH: files, terminal, pipelines, Docker, monitoring, and a data lakehouse installer.
 
-Satu container. Database opsional, di servermu sendiri. Tanpa agent di server tujuan. Cukup SSH.
+**English** · [Bahasa Indonesia](README.id.md)
 
-**Bahasa Indonesia** · [English](README.en.md)
+## Features
 
-</div>
-
----
-
-## Kenapa ServerDeck?
-
-Panel server biasanya meminta imbalan: database untuk menyimpan kredensial, agent yang harus dipasang di setiap server, atau akun cloud yang menyimpan semua konfigurasi kamu. ServerDeck memilih jalan sebaliknya.
-
-- **Data tetap milikmu, kamu yang pilih tempatnya.**
-  - Mode **browser**: semua tersimpan di browser masing-masing, tanpa database dan tanpa volume.
-  - Mode **database**: pipeline dan koneksi tersimpan di satu file SQLite **di server milikmu sendiri**, dengan password terenkripsi AES-256.
-  - Di kedua mode, tidak ada yang dikirim ke pihak ketiga, termasuk ke pembuat ServerDeck.
-- **Banyak server sekaligus.** Satu tab satu server: tab 1 ke server A, tab 2 ke server B, dan seterusnya, tanpa saling tertukar.
-- **Tanpa agent.** Server tujuan cukup punya SSH. Tidak ada yang perlu di-install di sana.
-- **Agent AI di servermu.** Pasang dan perintahkan [Hermes Agent](https://hermes-agent.nousresearch.com) lewat chat, langsung dari ServerDeck.
-- **Siap dalam satu perintah.** `docker compose up -d`, buka browser, selesai.
-- **Linux dan Windows.** Mendukung OpenSSH di Linux, dan OpenSSH Server Windows dengan shell cmd.exe atau PowerShell.
-
----
-
-## Fitur
-
-### 📁 File Manager
-Jelajahi folder, cari, upload dengan drag & drop, download, rename, pindahkan, hapus, dan ubah izin akses (`chmod`) secara visual. Editor teks bawaan dengan `Ctrl+S`, lengkap dengan template siap pakai (Bash, Nginx, Docker Compose, Node.js, HTML).
-
-### 💻 Terminal
-Shell interaktif sungguhan, sama seperti `ssh user@host`. Login shell dengan PTY membuat PATH dari `~/.bashrc` (npm global, nvm, dan sejenisnya), alias, `Tab` untuk autocomplete, `Ctrl+C`, warna, dan `cd` berlaku seperti biasa. Program interaktif ikut jalan: wizard setup, `vim`, `top`, sampai prompt password `sudo`.
-
-- Terbuka langsung di folder yang sedang dibuka di File Manager, dengan tombol **cd ke folder ini**.
-- Shortcut perintah cepat (`df -h`, `free -m`, `docker ps`) diketik langsung ke shell.
-- Perintah non-interaktif (pipeline) memakai PATH yang sama dengan login shell, jadi program seperti `node`, `pm2`, atau `openclaw` tetap ditemukan.
-
-### ⚡ Pipelines: otomasi ala n8n
-Susun rangkaian langkah lalu jalankan dengan satu klik:
-
-| Langkah | Fungsi |
+| Feature | What it does |
 |---|---|
-| **Command** | Jalankan perintah shell, dengan folder kerja dan timeout |
-| **Kondisi (IF)** | Lanjut atau berhenti berdasarkan exit code atau isi output |
-| **Tulis file** | Buat atau timpa file, termasuk ke `/etc` dengan `sudo` |
-| **HTTP check** | Pastikan layanan merespons dengan status yang benar |
-| **Tunggu** | Jeda sebelum langkah berikutnya |
+| **File Manager** | Browse, search, upload, download, edit, rename, move, delete, `chmod` |
+| **Terminal** | Interactive login shell |
+| **Pipelines** | Run a chain of steps: command, condition, write file, HTTP check, wait. Includes templates for SSL, Git deploys, and cleanup |
+| **Docker** | Manage containers, images, and volumes. Logs, stats, console, edit, and recreate |
+| **Monitoring** | Checks CPU, RAM, disk, and containers. Sends alerts to Telegram or Discord |
+| **Data Lakehouse** | Installs Trino, Iceberg, dbt, Airflow, and Superset or Metabase on top of your databases |
+| **Hermes Agent** | Install and chat with the [Hermes](https://hermes-agent.nousresearch.com) AI agent on the server |
+| **Storage** | Disk usage per folder, largest files |
 
-- **Variabel** `{{DOMAIN}}` dan `{{PREV_OUTPUT}}` supaya satu pipeline bisa dipakai ulang untuk banyak server atau domain.
-- **Status langsung** di setiap langkah, output yang bisa dibuka, dan riwayat 10 run terakhir.
-- **sudo yang aman.** Password sudo diminta saat run, hanya ada di memori, dikirim lewat stdin (tidak terlihat di daftar proses), dan tidak pernah disimpan.
-- **Template siap pakai:**
-  - Tambah domain + SSL (Nginx + Certbot)
-  - Perpanjang sertifikat SSL
-  - Deploy dari Git
-  - Bersihkan disk
-  - Cek kesehatan server
-  - Update Hermes Agent
-- **Import/Export JSON** untuk backup atau berbagi dengan tim.
+Each browser tab connects to one server. The interface is in Indonesian; button names below are written as they appear on screen.
 
-### 🐳 Docker: ala Portainer, tanpa agent
-Kelola Docker di server lewat SSH, tanpa memasang apa pun di server:
+## Installation
 
-- **Container**: daftar lengkap dengan status, stack Compose, image, dan port (klik untuk membuka). Aksi start, stop, restart, kill, pause, hapus.
-- **Recreate**: container Compose di-recreate lewat file compose aslinya. Container biasa dibuat ulang dari konfigurasinya, opsional dengan pull image terbaru.
-- **Edit & duplikat**: ubah image, port, volume, environment, network, restart policy, resource, dan flag lanjutan, lengkap dengan pratinjau perintah `docker run`. **Aman**: bila container baru gagal dibuat atau langsung crash, container lama dikembalikan otomatis.
-- **Detail**: ringkasan (status, jaringan, mount, environment tersamar), **logs live**, **stats** CPU/memori dengan grafik, **console interaktif** (`docker exec -it`, bash/sh), dan **inspect** JSON.
-- **Image & volume**: pull, hapus, dan bersihkan yang tidak terpakai.
-- Bekerja dengan user di grup `docker`, atau lewat `sudo` tanpa password.
-
-### 🤖 Hermes Agent: agent AI di servermu
-Kelola [Hermes Agent](https://hermes-agent.nousresearch.com) (Nous Research) di server tujuan, dan perintahkan dia lewat chat:
-
-- **Chat**: tulis perintah dalam bahasa biasa, dan Hermes mengerjakannya di server memakai tool-nya sendiri. Jawaban tampil langsung, lengkap dengan tool yang dipakai. Percakapan otomatis berlanjut; bila sesinya tidak bisa dilanjutkan, chat pindah ke sesi baru tanpa perlu mengetik ulang.
-- **Aman secara bawaan**: permintaan persetujuan untuk perintah berbahaya (hapus file, restart service) otomatis **ditolak**. Mode tanpa persetujuan (`--yolo`) hanya aktif bila kamu menyalakannya sendiri. Untuk menyetujui satu per satu, pakai **Mode terminal**.
-- **Install**: installer resmi dijalankan di terminal interaktif, jadi kamu bisa menjawab pertanyaannya, termasuk tawaran migrasi dari OpenClaw.
-- **Ringkasan**: `hermes status`, `hermes doctor` dengan perbaikan otomatis, serta cek update dan update dengan backup.
-- **Setup**: Nous Portal, pilih model/provider, dan tools, lewat wizard di terminal.
-- **Gateway**: start, stop, restart, status, pasang sebagai service systemd, dan setup platform (Telegram, Discord, Slack, WhatsApp, dan lainnya).
-- **Log live** (`gateway.log`, `agent.log`, dan lainnya), **konfigurasi** (`config.yaml` di editor bawaan; API key di `.env` ditampilkan tersamar), serta **cron & sesi**.
-
-Hermes terpasang dan berjalan **di server tujuan**, bukan di container ServerDeck. Config, API key, dan sesinya tetap di `~/.hermes` server itu.
-
-### 📊 Storage
-Kapasitas setiap disk dengan status *Normal / Hampir penuh / Kritis*, pembagian pemakaian per folder yang bisa ditelusuri sampai ke sumbernya, dan pencarian file terbesar. Kamu langsung tahu apa yang memenuhi disk.
-
-### 🗂️ Multi-server
-Setiap tab browser punya sesi SSH sendiri. Buka tab baru untuk server lain; judul tab menunjukkan `user@host` supaya tidak tertukar. Disconnect di satu tab tidak memengaruhi tab lain.
-
-### 🗄️ Data (mode database)
-Halaman **Data** menampilkan isi database: koneksi tersimpan (tanpa pernah menampilkan password), pipeline, ukuran file, dan status kunci enkripsi. Hapus password tersimpan atau koneksi, dan unduh backup dengan satu klik.
-
----
-
-## Privasi & keamanan data
-
-Kamu memilih di mana data disimpan lewat `STORAGE_MODE`. **Di kedua mode, data tidak pernah meninggalkan mesin milikmu.**
-
-| Data | `STORAGE_MODE=browser` (bawaan) | `STORAGE_MODE=database` |
-|---|---|---|
-| Pipeline, variabel, riwayat run | `localStorage` browser | SQLite di server ServerDeck. Variabel **terenkripsi AES-256-GCM**. |
-| Koneksi tersimpan | `localStorage`: host, port, username saja | SQLite: host, port, username + **password/private key terenkripsi** (hanya bila login web aktif) |
-| Password SSH yang tersimpan | Tidak disimpan | Dibuka hanya oleh server saat konek. **Tidak pernah dikirim balik ke browser.** |
-| Password sudo | Memori browser selama run | Memori browser selama run (tidak pernah disimpan) |
-| Sesi SSH aktif | Memori proses ServerDeck, per tab | Memori proses ServerDeck, per tab |
-| Login web | Cookie bertanda tangan (HMAC) | Cookie bertanda tangan (HMAC) |
-| Riwayat chat Hermes | `localStorage` browser, per server | `localStorage` browser, per server |
-| Config & API key Hermes | `~/.hermes` di server tujuan | `~/.hermes` di server tujuan |
-
-**Kenapa dienkripsi, bukan di-hash?** Hash itu satu arah dan cocok untuk *mengecek* password. Password SSH perlu *dipakai ulang* untuk login ke server, jadi disimpan terenkripsi dengan kunci `SECURITY_SECRET`. Tanpa kunci itu, isi database (termasuk file backup) tidak bisa dibaca.
-
-Lapisan pengaman lainnya:
-- **Login web opsional** sebelum login SSH (`SECURITY_ENABLELOGIN`). Setelah 5 percobaan gagal, login dikunci 5 menit.
-- Cookie `HttpOnly`, `SameSite=Lax`, dan otomatis `Secure` bila diakses lewat HTTPS.
-- **Fail-closed.** Bila login diaktifkan tetapi password belum diatur, semua akses ditolak, bukan dibuka.
-- Password SSH hanya boleh disimpan bila login web aktif, sehingga orang yang sekadar tahu alamat ServerDeck tidak bisa memakai koneksi tersimpan.
-- Container berjalan sebagai user non-root dengan `no-new-privileges`.
-
-> **Yang perlu dipahami:** selama kamu terhubung, proses ServerDeck memegang koneksi SSH ke server tujuan, dan kredensial dikirim dari browser ke ServerDeck saat login. Jadi jalankan ServerDeck di mesin yang kamu percaya, dan **akses lewat HTTPS** bila dibuka di luar jaringan lokal (misalnya dengan Nginx + Certbot sebagai reverse proxy di depannya).
-
----
-
-## Instalasi
-
-Image resmi tersedia di Docker Hub: **[`yuuto999/serverdeck`](https://hub.docker.com/r/yuuto999/serverdeck)** (amd64 & arm64). Tidak perlu clone repository.
-
-### Docker Compose (disarankan)
-
-Simpan sebagai `docker-compose.yml`:
+Requires Docker. Save as `docker-compose.yml`:
 
 ```yaml
 services:
@@ -139,16 +29,15 @@ services:
     image: yuuto999/serverdeck:latest
     container_name: serverdeck
     ports:
-      - '3000:3000'                          # host:container, samakan angka kanan dengan APP_PORT
+      - '3000:3000'
     volumes:
-      - ./serverdeck-data:/data              # Database (pipeline, koneksi tersimpan)
+      - ./serverdeck-data:/data
     environment:
-      - APP_PORT=3000                        # Port aplikasi di dalam container
-      - SECURITY_ENABLELOGIN=true            # false = tanpa login web (langsung ke login SSH)
-      - SECURITY_USERNAME=admin              # Username login web
-      - SECURITY_PASSWORD=ganti-password-ini # Wajib diisi bila login aktif
-      - SECURITY_SECRET=ganti-string-acak-panjang  # openssl rand -hex 32, jangan diubah setelah dipakai
-      - STORAGE_MODE=database                # atau: browser (tanpa volume)
+      - STORAGE_MODE=database
+      - SECURITY_ENABLELOGIN=true
+      - SECURITY_USERNAME=admin
+      - SECURITY_PASSWORD=change-this-password
+      - SECURITY_SECRET=change-to-a-long-random-string   # openssl rand -hex 32
     restart: unless-stopped
 ```
 
@@ -156,74 +45,106 @@ services:
 docker compose up -d
 ```
 
-Buka `http://localhost:3000`. Database dibuat otomatis di `./serverdeck-data/serverdeck.db` saat pertama kali jalan.
+Open `http://localhost:3000`, sign in, then enter the SSH login of the server you want to manage. Use HTTPS (for example Nginx with Certbot) when ServerDeck is reachable from the internet.
 
-**Tidak mau ada file data sama sekali?** Pakai `STORAGE_MODE=browser` dan hapus bagian `volumes:`. Semua tersimpan di browser masing-masing.
-
-**Ganti port**, misalnya ke 8080: ubah `APP_PORT=8080` dan `ports: - '8080:8080'`. Atau biarkan container di 3000 dan ubah angka kiri saja (`'8080:3000'`).
-
-**Update ke versi terbaru:**
+Update:
 
 ```bash
 docker compose pull && docker compose up -d
 ```
 
-### Docker run
+### Configuration
 
-```bash
-docker run -d --name serverdeck \
-  -p 3000:3000 \
-  -e SECURITY_ENABLELOGIN=true \
-  -e SECURITY_USERNAME=admin \
-  -e SECURITY_PASSWORD='ganti-password-ini' \
-  --restart unless-stopped \
-  yuuto999/serverdeck:latest
-```
-
-### Build dari source
-
-```bash
-cp .env.example .env    # isi SECURITY_PASSWORD
-docker compose -f docker-compose.build.yml up -d --build
-```
-
-### Konfigurasi
-
-| Variabel | Bawaan | Fungsi |
+| Variable | Default | Purpose |
 |---|---|---|
-| `APP_PORT` | `3000` | Port aplikasi di dalam container. Di Compose, juga port yang dibuka di host. |
-| `SECURITY_ENABLELOGIN` | `true` | `true`: wajib login web sebelum login SSH. `false`: langsung ke login SSH. |
-| `SECURITY_USERNAME` | `admin` | Username login web. |
-| `SECURITY_PASSWORD` | *(kosong)* | Password login web. **Wajib** bila login aktif. Kosong berarti semua akses ditolak. |
-| `SECURITY_SECRET` | *(acak)* | Kunci tanda tangan cookie **dan** kunci enkripsi database. Isi string acak panjang dan **jangan diubah** setelah menyimpan password: password tersimpan tidak bisa dibuka dengan kunci lain. Bila kosong, cookie memakai kunci acak tiap start, dan database memakai kunci yang dibuat otomatis di `/data/.secret-key`. |
-| `SECURITY_SESSION_HOURS` | `12` | Masa berlaku login web, dalam jam. |
-| `STORAGE_MODE` | `browser` | `browser`: data di localStorage, tanpa volume. `database`: data di SQLite, butuh volume di `/data`. |
-| `DATA_DIR` | `/data` | Folder database untuk mode database. |
+| `APP_PORT` | `3000` | Port inside the container |
+| `STORAGE_MODE` | `browser` | `browser` or `database`, see [Data storage](#data-storage) |
+| `DATA_DIR` | `/data` | Database folder |
+| `SECURITY_ENABLELOGIN` | `true` | Require a web login before the SSH login |
+| `SECURITY_USERNAME` | `admin` | Web login username |
+| `SECURITY_PASSWORD` | *(empty)* | Web login password. While empty, access is denied |
+| `SECURITY_SECRET` | *(random)* | Encryption key. Do not change it later: saved passwords become unreadable |
+| `SECURITY_SESSION_HOURS` | `12` | Web login lifetime |
 
-### Mengakses database
+## Data storage
 
-Database adalah satu file SQLite: `./serverdeck-data/serverdeck.db` di host.
+| Mode | Where data is stored |
+|---|---|
+| `database` | `./serverdeck-data/serverdeck.db` (SQLite). SSH passwords, keys, pipeline variables, and notification tokens are encrypted with AES-256-GCM using `SECURITY_SECRET` |
+| `browser` | The browser's `localStorage`. SSH passwords are not saved. Monitoring is not available |
 
-```bash
-# Interaktif, dari terminal ServerDeck atau SSH biasa (sqlite3 sudah ada di image)
-docker exec -it serverdeck sqlite3 -readonly /data/serverdeck.db
+- Saved passwords are never sent back to the browser, and can only be saved while web login is enabled.
+- `sudo` passwords are never saved.
+- Lakehouse passwords are stored in `~/lakehouse/.env` on the target server, readable only by its owner.
+- Nothing is sent to third parties, except alerts to the Telegram or Discord channels you add.
 
-sqlite> .tables
-sqlite> SELECT host, port, username, datetime(last_used_at/1000, 'unixepoch') FROM connections;
-sqlite> SELECT name, updated_at FROM pipelines;
-sqlite> .quit
+To back up, copy the `serverdeck-data` folder and keep your `SECURITY_SECRET`.
+
+## Monitoring
+
+Requires `STORAGE_MODE=database`, web login, and a connection saved with its password or key. Linux servers only.
+
+1. Open **Monitoring → Pantau server** and choose a saved connection. It is checked every minute.
+2. Open **Tambah channel** to receive alerts:
+   - **Telegram:** create a bot with [@BotFather](https://t.me/BotFather), add it to your group, and send a message there. Paste the token, then press **Cari chat**.
+   - **Discord:** create a webhook under **Edit Channel → Integrations → Webhooks** and paste its URL.
+3. Change limits with the settings button of each server.
+
+| Alert | Default |
+|---|---|
+| CPU | above 85% for 5 minutes |
+| RAM | above 90% for 5 minutes |
+| Disk | above 85% for 10 minutes |
+| Server unreachable | 2 minutes |
+| Container stopped, unhealthy, or restarting | 1 minute |
+| Container CPU | above 80% of a core for 5 minutes |
+| Container memory | above 90% of its limit for 2 minutes |
+
+Metrics are kept for 7 days and incidents for 90 days. Run ServerDeck on a different machine from the one it monitors: if both go down together, no alert is sent.
+
+## Data Lakehouse
+
+```
+PostgreSQL / MySQL → Trino → Iceberg (Parquet) → dbt → Superset or Metabase
+                       scheduled by Airflow
 ```
 
-Untuk satu query tanpa masuk ke prompt (misalnya di skrip atau langkah pipeline), jalankan **tanpa `-it`**:
+Optional, and not installed with ServerDeck. The target server needs Docker Compose, about 6 GB of free RAM, 20 GB of disk, and 2 CPU cores.
 
-```bash
-docker exec serverdeck sqlite3 -readonly -header -column /data/serverdeck.db "SELECT host, username FROM connections;"
+1. Connect to the target server and open **Data Lakehouse**.
+2. Press **Tambah sumber** and choose a detected database container, or enter a host, user, and password. **Hubungkan & cari database** lists the databases you can pick.
+3. For a database behind a bastion, turn on **Lewat jump server** and enter its SSH login.
+4. Choose the tables, name the source, and save it. Repeat for every database.
+5. Choose the dashboard tool and schedule, then press **Tulis file & pasang**.
+
+The first run starts automatically. ServerDeck shows the SSH tunnel command and login for Airflow and the dashboard, which listen on `127.0.0.1` only by default.
+
+**Several databases.** Each source is copied to `raw.<source>_<table>` and is also a Trino catalog, so one query can join different databases. Open it with **Buka SQL**:
+
+```sql
+SELECT e.name, sum(t.total)
+FROM hr.public.employees e        -- PostgreSQL
+JOIN sales.shop.transactions t    -- MySQL
+  ON t.employee_id = e.id
+GROUP BY e.name;
 ```
 
-Atau pakai **Docker → container serverdeck → Console**, lalu jalankan `sqlite3 -readonly /data/serverdeck.db` untuk mode interaktif.
+These queries run on the original databases, which are read-only from Trino. For dashboards, join the copies in a dbt model instead.
 
-- **Aplikasi desktop:** unduh backup dari halaman **Data → Unduh backup** (atau salin file dari folder `serverdeck-data`), lalu buka dengan *DB Browser for SQLite*, DBeaver, atau TablePlus.
-- **Backup rutin:** salin folder `serverdeck-data` beserta nilai `SECURITY_SECRET`-nya. Tanpa kunci yang sama, password tersimpan tidak bisa dipakai di mesin lain.
-- **Kolom terenkripsi:** `secret_enc`, `passphrase_enc`, dan `variables_enc` berisi data AES-256-GCM, jadi tidak terbaca tanpa kunci.
+**Notes**
 
-> Menonaktifkan login (`SECURITY_ENABLELOGIN=false`) berarti siapa pun yang bisa membuka alamat ServerDeck dapat mencoba login SSH. Lakukan ini hanya di jaringan lokal atau di balik autentikasi lain.
+- Tables with a primary key and an `updated_at` column are copied incrementally. Rows deleted at the source are not removed; use a full copy for those tables.
+- If one source fails, dbt waits until every source has been copied.
+- Files are in `~/lakehouse`. Installing again backs them up to `~/lakehouse/backups` and rewrites the generated `stg_*` and `mart_*_daily` models.
+- PostgreSQL columns of type `time with time zone` are skipped.
+
+## Development
+
+Requires Node.js 22.13 or newer.
+
+```bash
+npm install
+npm run dev                     # http://localhost:3000
+npx astro check                 # type check
+npm run build && npm start
+```

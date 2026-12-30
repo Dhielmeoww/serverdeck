@@ -42,6 +42,53 @@ const MIGRATIONS: string[] = [
      created_at      INTEGER NOT NULL,
      updated_at      INTEGER NOT NULL
    );`,
+
+  // Monitoring: server yang dipantau, riwayat metrik, insiden, dan channel notifikasi.
+  `CREATE TABLE monitor_targets (
+     connection_id   TEXT PRIMARY KEY REFERENCES connections(id) ON DELETE CASCADE,
+     enabled         INTEGER NOT NULL DEFAULT 1,
+     config          TEXT NOT NULL DEFAULT '{}',
+     baseline        TEXT NOT NULL DEFAULT '{}',
+     snapshot        TEXT,
+     created_at      INTEGER NOT NULL
+   );
+
+   CREATE TABLE monitor_samples (
+     connection_id   TEXT NOT NULL REFERENCES connections(id) ON DELETE CASCADE,
+     at              INTEGER NOT NULL,
+     cpu             REAL NOT NULL,
+     mem             REAL NOT NULL,
+     disk            REAL NOT NULL,
+     load1           REAL NOT NULL,
+     PRIMARY KEY (connection_id, at)
+   ) WITHOUT ROWID;
+
+   CREATE TABLE monitor_incidents (
+     id              INTEGER PRIMARY KEY AUTOINCREMENT,
+     connection_id   TEXT NOT NULL REFERENCES connections(id) ON DELETE CASCADE,
+     rule            TEXT NOT NULL,
+     subject         TEXT NOT NULL DEFAULT '',
+     critical        INTEGER NOT NULL,
+     message         TEXT NOT NULL,
+     details         TEXT NOT NULL DEFAULT '[]',
+     log             TEXT,
+     started_at      INTEGER NOT NULL,
+     notified_at     INTEGER NOT NULL,
+     resolved_at     INTEGER
+   );
+   CREATE UNIQUE INDEX monitor_incidents_open ON monitor_incidents(connection_id, rule, subject) WHERE resolved_at IS NULL;
+   CREATE INDEX monitor_incidents_time ON monitor_incidents(connection_id, started_at DESC);
+
+   CREATE TABLE monitor_channels (
+     id              TEXT PRIMARY KEY,
+     type            TEXT NOT NULL CHECK (type IN ('telegram', 'discord')),
+     name            TEXT NOT NULL,
+     config_enc      TEXT NOT NULL,
+     enabled         INTEGER NOT NULL DEFAULT 1,
+     last_ok_at      INTEGER,
+     last_error      TEXT,
+     created_at      INTEGER NOT NULL
+   );`,
 ];
 
 export function getDb(): DatabaseSync {
@@ -70,7 +117,7 @@ export function getDb(): DatabaseSync {
   return db;
 }
 
-const newId = () => randomBytes(12).toString('hex');
+export const newId = () => randomBytes(12).toString('hex');
 
 // ---------- Koneksi SSH ----------
 
@@ -245,6 +292,8 @@ export function databaseInfo() {
     tables: [
       { name: 'connections', label: 'Koneksi SSH', rows: count('connections') },
       { name: 'pipelines', label: 'Pipeline', rows: count('pipelines') },
+      { name: 'monitor_targets', label: 'Server dipantau', rows: count('monitor_targets') },
+      { name: 'monitor_incidents', label: 'Insiden', rows: count('monitor_incidents') },
     ],
     runs,
     secrets: (d.prepare('SELECT COUNT(*) AS n FROM connections WHERE secret_enc IS NOT NULL').get() as { n: number }).n,

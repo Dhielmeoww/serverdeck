@@ -1,5 +1,9 @@
 import { defineMiddleware } from 'astro:middleware';
 import { APP_COOKIE, loginEnabled, verifyToken } from './lib/app-auth';
+import { startMonitor } from './lib/monitor/engine';
+
+// Pemantauan berjalan di latar belakang selama proses hidup, tanpa perlu tab browser terbuka.
+startMonitor();
 
 // Boleh diakses tanpa login aplikasi.
 // Logout publik: hanya menghapus cookie milik pemanggil, tetap berguna saat login sudah kedaluwarsa.
