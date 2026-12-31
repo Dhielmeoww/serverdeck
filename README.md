@@ -106,6 +106,7 @@ Needs database mode and web login. Under **Users → Add user**, choose a role a
 ## Security
 
 - **Security page:** every login, failed attempt, SSH login, and vulnerability scan, with IP, country, and network. Set the lockout policy and Telegram/Discord alerts there (database mode). Locations come from an offline database; no IP is sent to a third party.
+- **Logins on the server itself:** **Security → This server** reads the SSH and `sudo` log of the open Linux server (journald, `auth.log`, or `secure`): failed and successful logins, source addresses, who is logged in now, and the raw log. It flags an address that got in after repeated failures. The SSH user needs root, passwordless `sudo`, or the `adm` group. Admins and operators only.
 - **Behind a reverse proxy,** set `TRUST_PROXY=true` so the real visitor IP is logged, and make sure the proxy sends it. For Nginx:
   ```nginx
   proxy_set_header Host              $host;

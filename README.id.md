@@ -89,6 +89,7 @@ Butuh mode database dan login web. Di **Pengguna → Tambah pengguna**, pilih pe
 ## Keamanan
 
 - **Halaman Keamanan:** semua login, percobaan gagal, login SSH, dan pemindaian celah, lengkap dengan IP, negara, dan jaringannya. Kebijakan penguncian dan alert Telegram/Discord juga diatur di sana (mode database). Lokasi dibaca dari database offline; tidak ada IP yang dikirim ke pihak ketiga.
+- **Login di server itu sendiri:** **Keamanan → Server ini** membaca log SSH dan `sudo` server Linux yang sedang dibuka (journald, `auth.log`, atau `secure`): login gagal dan berhasil, alamat asalnya, siapa yang sedang login, dan log aslinya. Alamat yang berhasil masuk setelah berkali-kali gagal diberi tanda. User SSH-nya harus root, punya `sudo` tanpa password, atau anggota grup `adm`. Hanya untuk admin dan operator.
 - **Di balik reverse proxy,** isi `TRUST_PROXY=true` supaya IP asli pengunjung tercatat, dan pastikan proxy mengirimnya. Untuk Nginx:
   ```nginx
   proxy_set_header Host              $host;

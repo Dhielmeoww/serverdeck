@@ -1,0 +1,150 @@
+---
+// Tab "Server ini" di halaman Keamanan: percobaan masuk ke server yang sedang dibuka.
+import Icon from './Icon.astro';
+---
+
+<div id="sl-panel" class="hidden">
+  <div class="mb-5 flex flex-wrap items-center justify-between gap-3">
+    <p id="sl-source" class="min-w-0 text-[13px] text-slate-500"></p>
+    <div class="flex items-center gap-2">
+      <select id="sl-days" class="field-input w-auto" aria-label="Rentang waktu">
+        <option value="1">24 jam terakhir</option>
+        <option value="7" selected>7 hari terakhir</option>
+        <option value="30">30 hari terakhir</option>
+        <option value="90">90 hari terakhir</option>
+      </select>
+      <button type="button" id="sl-refresh" class="btn-secondary"><Icon name="refresh" size={16} />Muat ulang</button>
+    </div>
+  </div>
+  <p id="sl-notice" class="mb-5 hidden rounded-lg bg-amber-50 px-4 py-3 text-[13px] leading-relaxed text-amber-800" role="alert"></p>
+  <div id="sl-kpis" class="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4"></div>
+  <div class="mb-5 grid gap-5 lg:grid-cols-2">
+    <div class="card min-w-0 overflow-hidden">
+      <p class="border-b border-slate-100 px-4 py-3 text-[14px] font-semibold text-slate-900">Alamat yang mencoba masuk</p>
+      <div id="sl-attackers"></div>
+    </div>
+    <div class="card min-w-0 self-start overflow-hidden">
+      <p class="border-b border-slate-100 px-4 py-3 text-[14px] font-semibold text-slate-900">Sedang login sekarang</p>
+      <div id="sl-sessions"></div>
+    </div>
+  </div>
+  <div class="card overflow-hidden">
+    <div class="flex items-center justify-between gap-3 border-b border-slate-100 px-4 py-2.5">
+      <p class="text-[14px] font-semibold text-slate-900">Log</p>
+      <select id="sl-filter" class="field-input w-auto" aria-label="Jenis kejadian">
+        <option value="all">Semua</option>
+        <option value="bad">Gagal dan mencurigakan</option>
+        <option value="ok">Berhasil masuk</option>
+        <option value="sudo">Pemakaian sudo</option>
+        <option value="raw">Log asli</option>
+      </select>
+    </div>
+    <div id="sl-events"></div>
+    <p id="sl-more" class="hidden border-t border-slate-100 px-4 py-2.5 text-[12px] text-slate-500">Hanya 300 kejadian terbaru yang ditampilkan. Persempit rentang waktu atau jenisnya.</p>
+  </div>
+</div>
+
+<script>
+  import { api, currentHost, escapeHtml, formatRelative, onView, place, type Place } from '../lib/client';
+
+  interface Logins {
+    source: string; restricted: boolean; truncated: boolean; more: boolean; raw: string[];
+    totals: { ok: number; failed: number; sources: number; sudoFailed: number };
+    attackers: (Place & { ip: string; attempts: number; lastAt: number; users: string[]; success: boolean })[];
+    events: (Place & { kind: string; at: number; count: number; user: string; ip: string; detail: string })[];
+    sessions: { user: string; tty: string; since: string; from: string }[];
+  }
+
+  const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+  const KIND: Record<string, [label: string, tone: string]> = {
+    ok: ['Login SSH berhasil', 'green'], failed: ['Login SSH gagal', 'red'], sudo: ['Memakai sudo', 'slate'], sudo_failed: ['Sudo ditolak', 'amber'],
+  };
+  const empty = (text: string) => `<p class="px-4 py-10 text-center text-[13px] text-slate-400">${text}</p>`;
+  const count = (n: number) => n.toLocaleString(document.documentElement.lang);
+  const tile = (label: string, value: number, sub: string, bad = false) => `<div class="card px-4 py-3.5">
+      <p class="text-[12px] font-medium text-slate-500">${label}</p>
+      <p class="mt-1 text-[20px] font-bold tracking-tight ${bad && value ? 'text-red-600' : 'text-slate-900'}">${count(value)}</p>
+      <p class="mt-0.5 text-[12px] text-slate-400">${sub}</p>
+    </div>`;
+
+  let request = 0;
+  let data: Logins | null = null;
+
+  function notice(html: string) {
+    $('sl-notice').innerHTML = html;
+    $('sl-notice').classList.toggle('hidden', !html);
+  }
+
+  function renderEvents() {
+    const d = data!;
+    const raw = $<HTMLSelectElement>('sl-filter').value === 'raw';
+    $('sl-more').classList.toggle('hidden', raw || !d.more);
+    if (raw) {
+      $('sl-events').innerHTML = d.raw.length ? `<pre translate="no" class="max-h-[60vh] overflow-auto bg-slate-950 p-4 font-mono text-[11.5px] leading-relaxed text-slate-200">${escapeHtml(d.raw.join('\n'))}</pre>` : empty('Belum ada catatan.');
+      return;
+    }
+    $('sl-events').innerHTML = d.events.map((e) => {
+      const [label, tone] = KIND[e.kind];
+      return `<div class="grid gap-x-4 gap-y-1 border-b border-slate-100 px-4 py-2.5 text-[12.5px] last:border-0 md:grid-cols-[minmax(0,5fr)_minmax(0,5fr)_minmax(0,3fr)]">
+        <div class="min-w-0">
+          <p class="flex flex-wrap items-center gap-1.5"><span class="badge badge-${tone}">${label}</span>${e.count > 1 ? `<span class="font-semibold tabular-nums text-slate-900">${count(e.count)}×</span>` : ''}</p>
+          <p translate="no" class="mt-1 break-all font-mono text-[11.5px] text-slate-500">${escapeHtml([e.user, e.detail].filter(Boolean).join(' · '))}</p>
+        </div>
+        <div class="min-w-0">${e.ip ? `<code class="break-all font-mono text-slate-900">${escapeHtml(e.ip)}</code><p class="break-words text-[12px] text-slate-500">${place(e)}</p>` : ''}</div>
+        <p class="text-slate-500">${new Date(e.at).toLocaleString(document.documentElement.lang, { dateStyle: 'medium', timeStyle: 'medium' })}</p>
+      </div>`;
+    }).join('') || empty('Belum ada catatan.');
+  }
+
+  async function load() {
+    const mine = ++request;
+    const filter = $<HTMLSelectElement>('sl-filter').value;
+    $('sl-source').textContent = 'Membaca log server…';
+    let d: Logins;
+    try {
+      d = await api<Logins>(`/api/server-logins?days=${$<HTMLSelectElement>('sl-days').value}&filter=${filter === 'raw' ? 'all' : filter}`);
+    } catch (err: any) {
+      if (mine !== request) return;
+      $('sl-source').textContent = '';
+      for (const id of ['sl-kpis', 'sl-attackers', 'sl-sessions', 'sl-events']) $(id).innerHTML = '';
+      return notice(escapeHtml(err.message));
+    }
+    // Jawaban lama yang datang belakangan diabaikan.
+    if (mine !== request) return;
+    data = d;
+    $('sl-source').innerHTML = `<span translate="no" class="font-mono text-slate-900">${escapeHtml(currentHost())}</span>${d.source ? ` · <code translate="no" class="font-mono">${escapeHtml(d.source)}</code>` : ''}`;
+    const broken = d.attackers.filter((a) => a.success).length;
+    notice(d.restricted ? 'User SSH ini tidak boleh membaca log login. Pakai root, sudo tanpa password, atau masukkan user ini ke grup <code class="font-mono">adm</code>, lalu sambungkan ulang.'
+      : !d.source ? 'Log SSH tidak ditemukan di server ini.'
+        : broken ? '<b>Ada alamat yang berhasil masuk setelah berkali-kali gagal.</b> Pastikan itu orang yang kamu kenal. Bila bukan, segera ganti password server dan periksa isinya.'
+          : d.truncated ? 'Log terlalu panjang: hanya 20.000 baris terbaru yang dihitung.' : '');
+    $('sl-kpis').innerHTML = tile('Login SSH berhasil', d.totals.ok, 'termasuk dari ServerDeck') + tile('Login SSH gagal', d.totals.failed, 'langsung ke server', true)
+      + tile('Alamat berbeda', d.totals.sources, 'yang pernah gagal masuk') + tile('Sudo ditolak', d.totals.sudoFailed, 'password salah atau tanpa izin', true);
+    $('sl-attackers').innerHTML = d.attackers.map((a) => `<div class="flex items-start gap-3 border-b border-slate-100 px-4 py-2.5 last:border-0">
+        <div class="min-w-0 flex-1">
+          <p class="flex flex-wrap items-center gap-2"><code class="break-all font-mono text-[12.5px] font-medium text-slate-900">${escapeHtml(a.ip)}</code>${a.success ? '<span class="badge badge-red">Pernah berhasil masuk</span>' : ''}</p>
+          <p class="mt-0.5 break-words text-[12px] text-slate-500">${place(a)}</p>
+          <p translate="no" class="break-all font-mono text-[11.5px] text-slate-400">${escapeHtml(a.users.join(', '))}</p>
+        </div>
+        <div class="shrink-0 text-right"><p class="text-[13px] font-semibold tabular-nums text-slate-900">${count(a.attempts)}×</p><p class="text-[12px] text-slate-400">${formatRelative(a.lastAt)}</p></div>
+      </div>`).join('') || empty('Tidak ada percobaan masuk.');
+    $('sl-sessions').innerHTML = d.sessions.map((s) => `<div translate="no" class="flex flex-wrap items-center justify-between gap-x-4 border-b border-slate-100 px-4 py-2.5 text-[12.5px] last:border-0">
+        <p class="min-w-0 break-all font-medium text-slate-900">${escapeHtml(s.user)} <span class="font-mono text-[11.5px] font-normal text-slate-500">${escapeHtml([s.tty, s.from].filter(Boolean).join(' · '))}</span></p><p class="text-slate-500">${escapeHtml(s.since)}</p>
+      </div>`).join('') || empty('Tidak ada yang memakai terminal.');
+    renderEvents();
+  }
+
+  const tabs = document.getElementById('sec-tabs')!;
+  const active = () => !$('sl-panel').classList.contains('hidden');
+  tabs.addEventListener('click', (e) => {
+    const tab = (e.target as HTMLElement).closest<HTMLElement>('[data-sec-tab]')?.dataset.secTab;
+    if (!tab) return;
+    tabs.querySelectorAll<HTMLElement>('[data-sec-tab]').forEach((b) => b.classList.toggle('is-active', b.dataset.secTab === tab));
+    document.querySelectorAll('.sec-app').forEach((el) => el.classList.toggle('hidden', tab !== 'app'));
+    $('sl-panel').classList.toggle('hidden', tab !== 'server');
+    if (tab === 'server') load();
+  });
+  for (const id of ['sl-days', 'sl-filter']) $(id).addEventListener('change', () => (id === 'sl-filter' && $<HTMLSelectElement>(id).value === 'raw' && data ? renderEvents() : load()));
+  $('sl-refresh').addEventListener('click', load);
+  onView('security', () => { if (active()) load(); });
+</script>

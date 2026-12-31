@@ -25,6 +25,8 @@ const ACCESS: Record<string, { GET?: Role; POST?: Role }> = {
   '/api/docker/deploy': { POST: 'operator' },
   '/api/docker/console': { GET: 'operator', POST: 'operator' },
   '/api/console': { GET: 'operator', POST: 'operator' },
+  // Log login server memuat username dan alamat orang lain.
+  '/api/server-logins': { GET: 'operator' },
   '/api/exec': { POST: 'operator' },
   '/api/files/read': { GET: 'operator' },
   '/api/files/download': { GET: 'operator' },

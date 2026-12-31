@@ -162,3 +162,13 @@ export const ICON = {
 export function spinner(cls = 'size-4') {
   return `<span class="${cls} inline-block animate-spin rounded-full border-2 border-current border-t-transparent"></span>`;
 }
+
+export interface Place { country: string | null; network: string | null; local: boolean }
+
+/** Lokasi sebuah IP sebagai HTML: negara dan pemilik jaringannya. */
+export function place(p: Place): string {
+  if (p.local) return '<span>Jaringan lokal</span>';
+  if (!p.country && !p.network) return '<span>Lokasi tidak diketahui</span>';
+  const country = p.country && new Intl.DisplayNames([document.documentElement.lang], { type: 'region' }).of(p.country);
+  return `<span translate="no">${escapeHtml([country, p.network].filter(Boolean).join(' · '))}</span>`;
+}

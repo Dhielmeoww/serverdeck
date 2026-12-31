@@ -1,5 +1,6 @@
 ---
 import Icon from './Icon.astro';
+import ServerLogins from './ServerLogins.astro';
 import { storageMode } from '../lib/config';
 
 const ready = storageMode() === 'database';
@@ -12,7 +13,7 @@ const ready = storageMode() === 'database';
       <p class="mt-0.5 text-[13px] text-slate-500">Siapa yang masuk, siapa yang mencoba, dan dari mana.</p>
     </div>
     {ready && (
-      <div data-min="admin" class="flex items-center gap-2">
+      <div data-min="admin" class="sec-app flex items-center gap-2">
         <select id="sec-days" class="field-input w-auto" aria-label="Rentang waktu">
           <option value="1">24 jam terakhir</option>
           <option value="7" selected>7 hari terakhir</option>
@@ -24,8 +25,14 @@ const ready = storageMode() === 'database';
     )}
   </div>
 
+  <div id="sec-tabs" data-min="operator" class="segmented mb-5 max-w-sm" role="group" aria-label="Sumber log">
+    <button type="button" data-sec-tab="app" class="is-active">ServerDeck</button>
+    <button type="button" data-sec-tab="server">Server ini</button>
+  </div>
+  <ServerLogins />
+
   {!ready && (
-    <div class="card p-5">
+    <div class="sec-app card p-5">
       <p class="text-[14px] font-semibold text-slate-900">Belum bisa dipakai</p>
       <p class="mt-1.5 text-[13px] leading-relaxed text-slate-600">Log keamanan disimpan di database. Aktifkan mode database di docker-compose.yml:</p>
       <pre class="mt-3 overflow-x-auto rounded-lg bg-slate-950 p-3 font-mono text-[12px] leading-relaxed text-slate-200">environment:
@@ -36,7 +43,7 @@ volumes:
   )}
 
   {ready && (
-    <div>
+    <div class="sec-app">
       <div id="sec-kpis" data-min="admin" class="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4"></div>
 
       <div data-min="admin" class="mb-5 grid gap-5 lg:grid-cols-2">
@@ -105,9 +112,8 @@ volumes:
 </section>
 
 <script>
-  import { api, confirmAction, escapeHtml, formatRelative, ICON, isAdmin, onView, svg, toast } from '../lib/client';
+  import { api, confirmAction, escapeHtml, formatRelative, ICON, isAdmin, onView, place, svg, toast, type Place } from '../lib/client';
 
-  interface Place { country: string | null; network: string | null; local: boolean }
   interface State {
     loginEnabled: boolean; isOwner: boolean; twoFactor: boolean; recoveryLeft: number; exampleSecret: boolean; shortPassword: boolean; https: boolean; channels: number;
     policy: { maxAttempts: number; lockMinutes: number; alertAttack: boolean; alertDevice: boolean };
@@ -136,13 +142,6 @@ volumes:
   };
   const empty = (text: string) => `<p class="px-4 py-10 text-center text-[13px] text-slate-400">${text}</p>`;
   const count = (n: number) => n.toLocaleString(document.documentElement.lang);
-
-  function place(p: Place): string {
-    if (p.local) return '<span>Jaringan lokal</span>';
-    if (!p.country && !p.network) return '<span>Lokasi tidak diketahui</span>';
-    const country = p.country && new Intl.DisplayNames([document.documentElement.lang], { type: 'region' }).of(p.country);
-    return `<span translate="no">${escapeHtml([country, p.network].filter(Boolean).join(' · '))}</span>`;
-  }
 
   /** "Chrome · Windows" untuk browser, nama program apa adanya untuk yang lain. */
   function device(agent: string): string {
