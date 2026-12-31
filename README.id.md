@@ -100,8 +100,7 @@ Membutuhkan `STORAGE_MODE=database`, login web, dan koneksi yang disimpan besert
 3. Pilih klien di **Cara menghubungkan**, lalu salin konfigurasinya. Untuk Claude Code:
 
 ```bash
-claude mcp add --transport http serverdeck https://DOMAIN-KAMU/mcp \
-  --header "Authorization: Bearer TOKEN-KAMU"
+claude mcp add --transport http serverdeck https://DOMAIN-KAMU/mcp --header "Authorization: Bearer TOKEN-KAMU"
 ```
 
 Lalu tanyakan, misalnya: *"Container mana yang paling banyak memakai CPU di server produksi?"*

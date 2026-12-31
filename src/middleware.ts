@@ -24,6 +24,12 @@ export const onRequest = defineMiddleware(async (context, next) => {
 
   if (path.startsWith('/_astro/') || path === '/favicon.ico') return next();
 
+  // Klien MCP mencari server OAuth di sini saat tokennya ditolak. Jawab 404, bukan
+  // halaman login, supaya pesan yang tampil adalah "token tidak valid".
+  if (path.startsWith('/.well-known/')) {
+    return new Response(JSON.stringify({ error: 'not_found' }), { status: 404, headers: { 'Content-Type': 'application/json' } });
+  }
+
   const user = verifyToken(context.cookies.get(APP_COOKIE)?.value);
   context.locals.appUser = user ?? undefined;
 
@@ -34,7 +40,8 @@ export const onRequest = defineMiddleware(async (context, next) => {
 
   if (user) return next();
 
-  if (path.startsWith('/api/')) {
+  // Hanya pembukaan halaman yang dialihkan ke login; program lain mendapat JSON.
+  if (path.startsWith('/api/') || !['GET', 'HEAD'].includes(context.request.method)) {
     return new Response(JSON.stringify({ error: 'Login aplikasi diperlukan', appLogin: true }), {
       status: 401,
       headers: { 'Content-Type': 'application/json' },

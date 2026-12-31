@@ -153,8 +153,7 @@ Requires `STORAGE_MODE=database`, web login, and a connection saved with its pas
 For Claude Code:
 
 ```bash
-claude mcp add --transport http serverdeck https://YOUR-DOMAIN/mcp \
-  --header "Authorization: Bearer YOUR-TOKEN"
+claude mcp add --transport http serverdeck https://YOUR-DOMAIN/mcp --header "Authorization: Bearer YOUR-TOKEN"
 ```
 
 Cursor (`~/.cursor/mcp.json`):
