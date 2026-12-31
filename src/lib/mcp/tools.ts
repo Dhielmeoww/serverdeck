@@ -39,7 +39,7 @@ async function open(server: string, token: McpToken): Promise<string> {
 
   const current = await pool.get(server)?.catch(() => '');
   if (current && SSHManager.hasSession(current)) return current;
-  const next = SSHManager.createSession(secret).then((r) => r.sessionId);
+  const next = SSHManager.createSession({ ...secret, trustFirst: true }).then((r) => r.sessionId);
   pool.set(server, next);
   try {
     return await next;

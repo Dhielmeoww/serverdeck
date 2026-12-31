@@ -138,6 +138,26 @@ html.i18n-loading body { visibility: hidden; }
   }
   .nav-item svg { @apply size-[17px] shrink-0; }
 
+  /* Lapis pertama sidebar: ciut = ikon dengan nama kecil, lebar = nama dan alamat. */
+  #app-shell { --rail: 4.75rem; }
+  @media (min-width: 1024px) {
+    #app-shell[data-rail='wide'] { --rail: 14rem; }
+  }
+  .server-rail { @apply @container flex shrink-0 flex-col border-r border-slate-200 bg-slate-50; width: var(--rail); }
+  .rail-head { @apply flex h-16 shrink-0 items-center justify-center border-b border-slate-200 @min-[10rem]:justify-between @min-[10rem]:pl-4 @min-[10rem]:pr-2; }
+  .rail-title { @apply hidden text-[13px] font-semibold text-slate-900 @min-[10rem]:block; }
+  .rail-item {
+    @apply flex w-full min-w-0 flex-col items-center gap-1 rounded-lg px-1 py-1.5 text-center text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 disabled:cursor-wait disabled:opacity-60 @min-[10rem]:flex-row @min-[10rem]:gap-2.5 @min-[10rem]:px-2 @min-[10rem]:text-left;
+  }
+  .rail-item.is-active { @apply bg-brand-50 text-brand-700 hover:bg-brand-50; }
+  .rail-tile { @apply relative inline-flex size-9 shrink-0 items-center justify-center rounded-lg bg-slate-200 text-[12px] font-semibold text-slate-700; }
+  .rail-item.is-active .rail-tile { @apply bg-brand-fill text-on-accent; }
+  .rail-dot { @apply absolute -bottom-0.5 -right-0.5 size-2.5 rounded-full border-2 border-slate-50 bg-emerald-500; }
+  .rail-text { @apply w-full min-w-0 @min-[10rem]:flex-1; }
+  .rail-name { @apply block truncate text-[10.5px] font-medium leading-tight @min-[10rem]:text-[13px]; }
+  .rail-sub { @apply hidden truncate font-mono text-[11px] text-slate-400 @min-[10rem]:block; }
+  .rail-edit { @apply absolute right-1 top-1/2 hidden size-7 -translate-y-1/2 items-center justify-center rounded-md bg-slate-100 text-slate-500 opacity-0 transition hover:text-slate-900 focus-visible:opacity-100 group-hover:opacity-100 @min-[10rem]:inline-flex; }
+
   .segmented {
     @apply grid grid-cols-2 gap-1 rounded-lg bg-slate-100 p-1;
   }

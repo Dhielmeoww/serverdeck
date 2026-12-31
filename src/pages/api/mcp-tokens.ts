@@ -1,6 +1,8 @@
 import { loginEnabled } from '../../lib/app-auth';
 import { dbRoute, readBody } from '../../lib/db-api';
 import { listConnections } from '../../lib/db';
+import { alertChange } from '../../lib/security-alert';
+import { record } from '../../lib/security-log';
 import { createToken, deleteToken, listTokens, recentLog } from '../../lib/mcp/tokens';
 
 export const prerender = false;
@@ -22,7 +24,13 @@ export const GET = dbRoute(() => {
 export const POST = dbRoute(async (context) => {
   guard();
   const input = await readBody(context);
-  if (input.action === 'create') return { token: createToken(input) };
+  if (input.action === 'create') {
+    const token = createToken(input);
+    const name = String(input.name ?? '').trim();
+    record(context, 'token_created', { username: context.locals.appUser, detail: name });
+    alertChange(context, 'token_created');
+    return { token };
+  }
   if (input.action === 'delete') {
     deleteToken(String(input.id ?? ''));
     return {};

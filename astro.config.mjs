@@ -21,7 +21,9 @@ export default defineConfig({
     }
   }],
   vite: {
-    plugins: [tailwindcss()]
+    plugins: [tailwindcss()],
+    // Tanpa ini server memuat ±6.000 file ikon dan halaman pertama tertahan beberapa detik.
+    ssr: { noExternal: [/^@hugeicons\//] }
   },
   server: {
     port: 3000,

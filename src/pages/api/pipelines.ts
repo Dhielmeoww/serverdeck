@@ -12,7 +12,8 @@ export const GET = dbRoute(() => ({ pipelines: listPipelines() }));
  */
 export const POST = dbRoute(async (context) => {
   const body = await readBody(context);
-  const valid = (p: any): p is StoredPipeline => p && typeof p.id === 'string' && /^[\w-]{4,64}$/.test(p.id) && Array.isArray(p.steps);
+  const valid = (p: any): p is StoredPipeline => p && typeof p.id === 'string' && /^[\w-]{4,64}$/.test(p.id) && Array.isArray(p.steps)
+    && p.steps.every((s: any) => s && typeof s.id === 'string' && /^[\w-]{1,64}$/.test(s.id));
 
   if (body.action === 'save') {
     if (!valid(body.pipeline)) throw Object.assign(new Error('Data pipeline tidak valid'), { status: 400 });

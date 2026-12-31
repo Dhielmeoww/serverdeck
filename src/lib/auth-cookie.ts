@@ -1,4 +1,5 @@
 import type { APIContext } from 'astro';
+import { SSHManager } from './ssh-session';
 
 /**
  * Sesi SSH dipegang per tab browser, bukan per cookie: cookie dipakai bersama
@@ -15,7 +16,13 @@ export const SESSION_QUERY = 'sshs';
 // Cookie lama (versi sebelumnya); hanya dibersihkan, tidak dibaca lagi.
 const LEGACY_COOKIE = 'ssh_session_token';
 
-export function getSessionId(context: Pick<APIContext, 'request' | 'url'>): string | null {
+/** ID sesi SSH dari permintaan ini, atau null bila sesinya milik login lain. */
+export function getSessionId(context: Pick<APIContext, 'request' | 'url' | 'locals'>): string | null {
+  const id = requestedId(context);
+  return id && SSHManager.isOwner(id, context.locals.loginId ?? '') ? id : null;
+}
+
+function requestedId(context: Pick<APIContext, 'request' | 'url'>): string | null {
   const header = context.request.headers.get(SESSION_HEADER);
   if (header) return header.trim();
 

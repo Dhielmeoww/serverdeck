@@ -98,6 +98,10 @@ window.addEventListener('app:ssh-closed', () => {
   reconnectBtn.classList.add('hidden');
 });
 
+window.addEventListener('app:leave', (e) => {
+  if (ctl?.status === 'connected') (e as CustomEvent<string[]>).detail.push('Terminal masih terbuka');
+});
+
 reconnectBtn.addEventListener('click', () => ensure().connect());
 
 document.getElementById('btn-term-cd')!.addEventListener('click', () => {

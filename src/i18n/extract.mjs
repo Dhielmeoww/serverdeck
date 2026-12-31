@@ -9,15 +9,15 @@ import ts from 'typescript';
 
 const LANGS = ['en', 'ja', 'zh', 'ko'];
 // File untuk server tujuan, bukan antarmuka.
-const SKIP = /templates\.ts$|reactbits\/(?!Hermes)|lib\/mcp\/tools\.ts$|pages\/mcp\.ts$|lib\/i18n|monitor\/notify\.ts$|middleware\.ts$/;
+const SKIP = /templates\.ts$|reactbits\/(?!Hermes)|lib\/mcp\/tools\.ts$|pages\/mcp\.ts$|lib\/i18n|monitor\/notify\.ts$|middleware\.ts$|lib\/headers\.ts$|security-alert\.ts$/;
 const INLINE = new Set(['b', 'strong', 'i', 'em', 'code', 'a', 'kbd']);
 const ATTRS = new Set(['placeholder', 'title', 'aria-label', 'alt', 'subtitle', 'label', 'text', 'doneLabel']);
 const found = new Map();
 const norm = (s) => s.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
 
 // Bukan teks antarmuka, atau sama di semua bahasa.
-const CODE = /="|^(hermes|sudo|npm|curl|echo|find|test|trap|printf|powershell|systemctl|git pull|ssh|exit|NO_COLOR|H=|Bearer|Write-|Set-Location|attachment|text\/plain|mx-auto|-----|<!DOCTYPE|"JetBrains|\$1|exit code|container \{|[a-z]+:opacity)|^(\/path|bastion|nginx:|index\.js|file\.txt)/;
-const SAME = new Set(`Docker|Shell|bash|sh|ash|zsh|docker inspect|Hermes|Hermes Agent|PostgreSQL|MySQL / MariaDB|hr|Superset|Metabase|Airflow|ServerDeck|Claude Code|Claude Desktop|Cursor|VS Code|Linux|Windows|Telegram|Discord|CPU|RAM|Docker Compose|NAMA|host|root|UTF-8|HTML5|Ctrl + S|App|Hello World|HTTP {0}|Docker {0}|Chat {0}|Webhook {0}|{0} ms|{0} CPU|% core|· gw {0}|· chmod {0}|alias: {0}|sudo ·|Bahasa Indonesia|English|disabled|dismiss|disks|JSON|npm ci|{0} · ServerDeck|TTY (-t)|Network I/O|Block I/O|1. Lewat container (sqlite3)_`.split('|'));
+const CODE = /="|^(AND kind|COALESCE|hermes|sudo|npm|curl|echo|find|test|trap|printf|powershell|systemctl|git pull|ssh|exit|NO_COLOR|H=|Bearer|Write-|Set-Location|attachment|text\/plain|mx-auto|-----|<!DOCTYPE|"JetBrains|\$1|exit code|container \{|[a-z]+:opacity)|^(\/path|bastion|nginx:|index\.js|file\.txt)/;
+const SAME = new Set(`Docker|Shell|bash|sh|ash|zsh|docker inspect|Hermes|Hermes Agent|PostgreSQL|MySQL / MariaDB|hr|Superset|Metabase|Airflow|ServerDeck|Claude Code|Claude Desktop|Cursor|VS Code|Linux|Windows|Telegram|Discord|CPU|RAM|Docker Compose|NAMA|host|root|UTF-8|HTML5|Ctrl + S|App|Hello World|HTTP {0}|Docker {0}|Chat {0}|Webhook {0}|{0} ms|{0} CPU|% core|· gw {0}|· chmod {0}|alias: {0}|sudo ·|Bahasa Indonesia|English|disabled|dismiss|disks|JSON|npm ci|{0} · ServerDeck|TTY (-t)|Network I/O|Block I/O|1. Lewat container (sqlite3)_|Edge|Opera|Chrome|Firefox|Safari|Mac OS X|<0>IP Geolocation by DB-IP</0> · <1>Route Views</1>`.split('|'));
 
 function add(raw, file, sure) {
   let n = 0;

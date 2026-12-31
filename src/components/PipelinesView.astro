@@ -417,6 +417,9 @@ import Icon from './Icon.astro';
   const expanded = new Set<string>();
 
   const editing = () => pipelines.find((p) => p.id === editingId) || null;
+  window.addEventListener('app:leave', (e) => {
+    if (activeRun) (e as CustomEvent<string[]>).detail.push('Pipeline sedang berjalan');
+  });
   const isRunning = (id?: string | null) => !!activeRun && (!id || activeRun.pipelineId === id);
 
   // ---------- Penyimpanan ----------
@@ -489,7 +492,7 @@ import Icon from './Icon.astro';
     const duration = result.durationMs !== undefined ? `<span class="text-slate-400">· ${formatDuration(result.durationMs)}</span>` : '';
     const hasOutput = Boolean(result.stdout || result.stderr);
     const toggle = hasOutput
-      ? `<button type="button" data-output="${result.stepId}" class="ml-auto inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11.5px] font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-800">${svg(ICON.output, 'size-3.5')}${expanded.has(result.stepId) ? 'Sembunyikan' : 'Output'}</button>`
+      ? `<button type="button" data-output="${escapeHtml(result.stepId)}" class="ml-auto inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11.5px] font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-800">${svg(ICON.output, 'size-3.5')}${expanded.has(result.stepId) ? 'Sembunyikan' : 'Output'}</button>`
       : '';
     return `<div class="mt-2 flex items-center gap-1.5 border-t border-slate-100 pt-2 text-[12px] font-medium ${s.cls}">${icon}<span class="truncate">${escapeHtml(text)}</span>${duration}${toggle}</div>`;
   }
@@ -873,7 +876,7 @@ import Icon from './Icon.astro';
       html += connector(i, reached(result));
       html += `
         <div class="group">
-          <div data-select="${step.id}" class="card cursor-pointer p-3.5 transition ${selected ? 'border-brand-500 ring-2 ring-brand-100' : 'hover:border-slate-300'}">
+          <div data-select="${escapeHtml(step.id)}" class="card cursor-pointer p-3.5 transition ${selected ? 'border-brand-500 ring-2 ring-brand-100' : 'hover:border-slate-300'}">
             <div class="flex items-start gap-3 ${step.enabled ? '' : 'opacity-50'}">
               <span class="inline-flex size-9 shrink-0 items-center justify-center rounded-lg ${t.tone}">${svg((ICON as any)[t.icon], 'size-[17px]')}</span>
               <div class="min-w-0 flex-1">
@@ -1121,7 +1124,7 @@ import Icon from './Icon.astro';
         const active = shownRun?.id === r.id;
         const duration = r.finishedAt ? formatDuration(r.finishedAt - r.startedAt) : 'berjalan';
         return `
-          <button type="button" data-run="${r.id}" class="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left transition ${active ? 'bg-brand-50' : 'hover:bg-slate-50'}">
+          <button type="button" data-run="${escapeHtml(r.id)}" class="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left transition ${active ? 'bg-brand-50' : 'hover:bg-slate-50'}">
             <div class="min-w-0 flex-1">
               <p class="text-[12.5px] font-medium text-slate-800">${new Date(r.startedAt).toLocaleString(document.documentElement.lang, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</p>
               <p class="truncate text-[11.5px] text-slate-400">${done}/${r.steps.length} berhasil · ${duration}${r.host ? ` · <span class="font-mono">${escapeHtml(r.host)}</span>` : ''}</p>

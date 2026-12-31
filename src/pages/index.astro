@@ -8,6 +8,8 @@ import HermesView from '../components/HermesView.astro';
 import DataView from '../components/DataView.astro';
 import MonitorView from '../components/MonitorView.astro';
 import McpView from '../components/McpView.astro';
+import ServerRail from '../components/ServerRail.astro';
+import SecurityView from '../components/SecurityView.astro';
 import LakehouseView from '../components/LakehouseView.astro';
 import LanguagePicker from '../components/LanguagePicker.astro';
 import ThemePicker from '../components/ThemePicker.astro';
@@ -48,6 +50,7 @@ const views = [
   { id: 'lakehouse', label: 'Data Lakehouse', icon: 'layers' },
   { id: 'hermes', label: 'Hermes Agent', icon: 'bot' },
   { id: 'mcp', label: 'Akses MCP', icon: 'lock' },
+  { id: 'security', label: 'Keamanan', icon: 'shield' },
   { id: 'storage', label: 'Storage', icon: 'hardDrive' },
   { id: 'data', label: 'Data', icon: 'database' },
 ] as const;
@@ -85,6 +88,7 @@ const permRows = [
     <!-- ============ SIGN IN ============ -->
     <div id="unauth-view" class="hidden">
       <LoginShell title="Hubungkan server" subtitle="Masukkan login SSH server yang ingin dikelola.">
+        <button type="button" id="btn-back-to-app" class="mb-4 hidden text-[13px] font-medium text-brand-700 hover:underline">Kembali ke server yang terbuka</button>
         <form id="login-form" class="space-y-4">
           <div id="login-error-msg" class="hidden gap-2.5 rounded-lg border border-red-100 bg-red-50 px-3 py-2.5 text-[13px] text-red-700"></div>
 
@@ -168,7 +172,7 @@ const permRows = [
 
         <p class="mt-6 text-center text-[12px] leading-relaxed text-slate-400">
           {dbMode
-            ? 'Setiap tab browser punya sesi SSH sendiri: buka tab baru untuk server lain.'
+            ? 'Setelah terhubung, pindah server lewat menu Infrastruktur tanpa login ulang.'
             : 'Kredensial hanya dipakai untuk membuka sesi SSH dan tidak disimpan di server. Setiap tab punya sesi SSH sendiri.'}
         </p>
         {appUser && (
@@ -184,59 +188,62 @@ const permRows = [
     <div id="app-shell" class:list={['min-h-screen bg-white', !initialUser && 'hidden']}>
       <div id="sidebar-backdrop" class="fixed inset-0 z-40 hidden bg-slate-900/30 backdrop-blur-sm lg:hidden"></div>
 
-      <aside id="app-sidebar" class="fixed inset-y-0 left-0 z-50 flex w-64 -translate-x-full flex-col border-r border-slate-200 bg-white transition-transform duration-200 lg:translate-x-0">
-        <div class="flex h-16 shrink-0 items-center gap-2.5 border-b border-slate-100 px-5">
-          <span class="inline-flex size-9 shrink-0 items-center justify-center rounded-lg bg-brand-fill text-on-accent">
-            <Icon name="terminal" size={18} stroke={2.2} />
-          </span>
-          <div class="min-w-0">
-            <p class="text-[15px] font-bold leading-tight text-slate-900">ServerDeck</p>
-            <p class="truncate text-[11px] leading-tight text-slate-400">SSH File Manager</p>
-          </div>
-          <button type="button" id="btn-sidebar-close" class="icon-btn ml-auto lg:hidden" aria-label="Tutup menu">
-            <Icon name="close" size={18} />
-          </button>
-        </div>
-
-        <nav class="no-scrollbar flex-1 space-y-0.5 overflow-y-auto px-3 py-4">
-          <p class="px-3 pb-2 text-[11px] font-semibold uppercase tracking-wide text-slate-400">Menu</p>
-          {views.map((v) => (
-            <a href={`#${v.id}`} class="view-link nav-item" data-view={v.id}>
-              <Icon name={v.icon} />
-              <span class="flex-1 truncate">{v.label}</span>
-            </a>
-          ))}
-
-          <p class="px-3 pb-2 pt-5 text-[11px] font-semibold uppercase tracking-wide text-slate-400">Lokasi</p>
-          {bookmarks.map((b) => (
-            <button type="button" class="quick-jump-btn nav-item" data-path={b.path}>
-              <Icon name={b.icon} />
-              <span class="flex-1 truncate">{b.label}</span>
-              <span class="font-mono text-[11px] text-slate-400">{b.path}</span>
-            </button>
-          ))}
-        </nav>
-
-        <div id="sidebar-server-info" class="border-t border-slate-100 px-5 py-4">
-          <div class="flex items-center gap-2.5">
-            <span class="inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-500">
-              <Icon name="server" size={16} />
+      <aside id="app-sidebar" class="fixed inset-y-0 left-0 z-50 flex -translate-x-full border-r border-slate-200 bg-white transition-transform duration-200 lg:translate-x-0">
+        <ServerRail />
+        <div class="flex w-64 flex-col">
+          <div class="flex h-16 shrink-0 items-center gap-2.5 border-b border-slate-100 px-5">
+            <span class="inline-flex size-9 shrink-0 items-center justify-center rounded-lg bg-brand-fill text-on-accent">
+              <Icon name="terminal" size={18} stroke={2.2} />
             </span>
             <div class="min-w-0">
-              <p id="sidebar-user-host" class="truncate font-mono text-[12px] font-semibold text-slate-800">{userHost}</p>
-              <p id="sidebar-os-info" class="truncate text-[11px] text-slate-400">{initialSystem?.uname || 'Linux'}</p>
+              <p class="text-[15px] font-bold leading-tight text-slate-900">ServerDeck</p>
+              <p class="truncate text-[11px] leading-tight text-slate-400">SSH File Manager</p>
             </div>
+            <button type="button" id="btn-sidebar-close" class="icon-btn ml-auto lg:hidden" aria-label="Tutup menu">
+              <Icon name="close" size={18} />
+            </button>
           </div>
-          {appUser && (
-            <div class="mt-3 flex items-center justify-between gap-2 border-t border-slate-100 pt-3 text-[12px]">
-              <span class="truncate text-slate-400">Login: <span class="font-medium text-slate-600">{appUser}</span></span>
-              <button type="button" class="app-logout-btn shrink-0 font-medium text-slate-500 hover:text-red-600">Keluar aplikasi</button>
+
+          <nav class="no-scrollbar flex-1 space-y-0.5 overflow-y-auto px-3 py-4">
+            <p class="px-3 pb-2 text-[11px] font-semibold uppercase tracking-wide text-slate-400">Menu</p>
+            {views.map((v) => (
+              <a href={`#${v.id}`} class="view-link nav-item" data-view={v.id}>
+                <Icon name={v.icon} />
+                <span class="flex-1 truncate">{v.label}</span>
+              </a>
+            ))}
+
+            <p class="px-3 pb-2 pt-5 text-[11px] font-semibold uppercase tracking-wide text-slate-400">Lokasi</p>
+            {bookmarks.map((b) => (
+              <button type="button" class="quick-jump-btn nav-item" data-path={b.path}>
+                <Icon name={b.icon} />
+                <span class="flex-1 truncate">{b.label}</span>
+                <span class="font-mono text-[11px] text-slate-400">{b.path}</span>
+              </button>
+            ))}
+          </nav>
+
+          <div id="sidebar-server-info" class="border-t border-slate-100 px-5 py-4">
+            <div class="flex items-center gap-2.5">
+              <span class="inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-500">
+                <Icon name="server" size={16} />
+              </span>
+              <div class="min-w-0">
+                <p id="sidebar-user-host" class="truncate font-mono text-[12px] font-semibold text-slate-800">{userHost}</p>
+                <p id="sidebar-os-info" class="truncate text-[11px] text-slate-400">{initialSystem?.uname || 'Linux'}</p>
+              </div>
             </div>
-          )}
+            {appUser && (
+              <div class="mt-3 flex items-center justify-between gap-2 border-t border-slate-100 pt-3 text-[12px]">
+                <span class="truncate text-slate-400">Login: <span class="font-medium text-slate-600">{appUser}</span></span>
+                <button type="button" class="app-logout-btn shrink-0 font-medium text-slate-500 hover:text-red-600">Keluar aplikasi</button>
+              </div>
+            )}
+          </div>
         </div>
       </aside>
 
-      <div class="lg:pl-64">
+      <div class="lg:pl-[calc(16rem+var(--rail))]">
         <header id="app-header" class="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-slate-200 bg-white/85 px-4 backdrop-blur-md lg:px-8">
           <button type="button" id="btn-sidebar-toggle" class="icon-btn size-9 lg:hidden" aria-label="Buka menu">
             <Icon name="menu" size={20} />
@@ -344,6 +351,7 @@ const permRows = [
             <MonitorView />
             <LakehouseView />
             <McpView />
+            <SecurityView />
             <HermesView />
             <StorageView />
             <DataView />
@@ -352,7 +360,7 @@ const permRows = [
       </div>
 
       <!-- ============ TERMINAL ============ -->
-      <div id="terminal-drawer" class="fixed bottom-0 left-0 right-0 z-40 flex h-80 translate-y-full flex-col border-t border-slate-800 bg-slate-950 transition-transform duration-300 sm:h-96 lg:left-64">
+      <div id="terminal-drawer" class="fixed bottom-0 left-0 right-0 z-40 flex h-80 translate-y-full flex-col border-t border-slate-800 bg-slate-950 transition-transform duration-300 sm:h-96 lg:left-[calc(16rem+var(--rail))]">
         <div class="flex h-11 shrink-0 items-center gap-3 border-b border-slate-800 px-4">
           <Icon name="terminal" size={15} class="text-slate-400" />
           <span class="text-[12.5px] font-semibold text-slate-200">Terminal</span>
@@ -458,6 +466,22 @@ const permRows = [
       </div>
     </div>
 
+    <!-- ============ NAMA SERVER ============ -->
+    <div id="server-name-modal" class="dialog-backdrop">
+      <form id="server-name-form" class="dialog max-w-md">
+        <p class="dialog-title">Nama server</p>
+        <p id="server-name-address" class="dialog-subtitle truncate font-mono text-[12px]" translate="no"></p>
+        <div class="mt-5">
+          <label for="server-name-input" class="field-label">Nama</label>
+          <input type="text" id="server-name-input" maxlength="60" class="field-input" />
+        </div>
+        <div class="dialog-actions">
+          <button type="button" id="btn-cancel-server-name" class="btn-secondary">Batal</button>
+          <button type="submit" class="btn-primary">Simpan</button>
+        </div>
+      </form>
+    </div>
+
     <!-- ============ CHMOD ============ -->
     <div id="chmod-modal" class="dialog-backdrop">
       <div class="dialog max-w-md">
@@ -555,6 +579,11 @@ const permRows = [
     clear() { try { sessionStorage.removeItem(SSH_SESSION_KEY); } catch {} },
   };
 
+  const OPEN_SERVERS = 'serverdeck.sshSessions';
+  let activeServer = null;
+  // Halaman ini sudah pernah terhubung: server berikutnya dibuka dengan memuat ulang.
+  let attached = false;
+
   const nativeFetch = window.fetch.bind(window);
   window.fetch = async (input, init = {}) => {
     // Semua request ke /api/ membawa sesi SSH tab ini lewat header.
@@ -587,12 +616,13 @@ const permRows = [
     btn.addEventListener('click', async () => {
       const ok = await window.confirmDialog({
         title: 'Keluar dari aplikasi?',
-        message: 'Sesi SSH yang sedang terbuka juga akan ditutup.',
+        message: 'Semua sesi SSH yang sedang terbuka juga akan ditutup.',
         okText: 'Keluar',
       });
       if (!ok) return;
       await fetch('/api/app-auth/logout', { method: 'POST' }).catch(() => {});
       sshSession.clear();
+      try { sessionStorage.removeItem(OPEN_SERVERS); } catch {}
       location.href = '/login';
     });
   });
@@ -601,19 +631,22 @@ const permRows = [
   function closeModal(el) { el.classList.add('hidden'); el.classList.remove('flex'); }
   function isOpen(el) { return !el.classList.contains('hidden'); }
 
-  async function api(url, body) {
-    const res = await fetch(url, body === undefined ? undefined : {
+  async function api(url, body, headers) {
+    const res = await fetch(url, body === undefined ? { headers } : {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok || data.success === false) throw new Error(data.error || `Request gagal (${res.status})`);
+    if (!res.ok || data.success === false) throw Object.assign(new Error(data.error || `Request gagal (${res.status})`), { data });
     return data;
   }
 
   // ---------- Views ----------
-  function setUserHost(username, host) {
+  function setUserHost(username, host, port) {
+    activeServer = { username, host, port: port || 22 };
+    rememberOpen(activeServer, sshSession.get());
+    loadServers();
     const label = `${username}@${host}`;
     $('header-user-host').textContent = label;
     $('sidebar-user-host').textContent = label;
@@ -633,6 +666,7 @@ const permRows = [
   }
 
   function switchToAuthView() {
+    attached = true;
     unauthView.classList.add('hidden');
     unauthView.classList.remove('flex');
     appShell.classList.remove('hidden');
@@ -642,7 +676,7 @@ const permRows = [
   }
 
   // ---------- Navigasi view (File Manager / Pipelines / Storage) ----------
-  const VIEW_TITLES = { files: 'File Manager', pipelines: 'Pipelines', docker: 'Docker', monitor: 'Monitoring', lakehouse: 'Data Lakehouse', mcp: 'Akses MCP', hermes: 'Hermes Agent', storage: 'Storage', data: 'Data' };
+  const VIEW_TITLES = { files: 'File Manager', pipelines: 'Pipelines', docker: 'Docker', monitor: 'Monitoring', lakehouse: 'Data Lakehouse', mcp: 'Akses MCP', security: 'Keamanan', hermes: 'Hermes Agent', storage: 'Storage', data: 'Data' };
   let currentView = 'files';
 
   function viewFromHash() {
@@ -685,7 +719,10 @@ const permRows = [
   };
 
   function switchToUnauthView() {
+    if (activeServer) rememberOpen(activeServer, null);
+    activeServer = null;
     sshSession.clear();
+    $('btn-back-to-app').classList.add('hidden');
     // Modul terminal menutup shell interaktifnya.
     window.dispatchEvent(new CustomEvent('app:ssh-closed'));
     document.title = 'ServerDeck';
@@ -822,6 +859,37 @@ const permRows = [
     input.type = input.type === 'password' ? 'text' : 'password';
   });
 
+  // Kunci host yang dikenal. Mode database menyimpannya di server.
+  const HOST_KEYS = 'serverdeck.hostKeys';
+  const hostKeys = () => { try { return JSON.parse(localStorage.getItem(HOST_KEYS) || '{}'); } catch { return {}; } };
+
+  /** Login SSH. Server yang belum dikenal atau kuncinya berubah harus disetujui dulu; password belum terkirim. */
+  async function sshLogin(body) {
+    const address = `${body.host.toLowerCase()}:${body.port}`;
+    let hostKey = DB_MODE ? undefined : hostKeys()[address];
+    for (;;) {
+      try {
+        return await api('/api/auth/login', { ...body, hostKey });
+      } catch (err) {
+        const { code, fingerprint, previous } = err.data || {};
+        if (!fingerprint || fingerprint === hostKey) throw err;
+        const changed = code === 'host_key_changed';
+        const ok = await window.confirmDialog({
+          title: changed ? 'Kunci host server berubah!' : 'Server ini belum dikenal',
+          message: changed
+            ? 'Ini wajar bila server baru dipasang ulang. Bila tidak, koneksimu mungkin sedang disadap. Password belum dikirim. Baris pertama kunci lama, baris kedua kunci sekarang.'
+            : 'Cocokkan sidik jari ini dengan milik servermu. Password baru dikirim setelah kamu setuju.',
+          detail: changed ? `- ${previous}\n+ ${fingerprint}` : fingerprint,
+          okText: changed ? 'Percayai kunci baru' : 'Percayai',
+          danger: changed,
+        });
+        if (!ok) throw new Error('Koneksi dibatalkan. Password tidak dikirim.');
+        hostKey = fingerprint;
+        if (!DB_MODE) try { localStorage.setItem(HOST_KEYS, JSON.stringify({ ...hostKeys(), [address]: fingerprint })); } catch {}
+      }
+    }
+  }
+
   $('login-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const host = $('input-host').value.trim();
@@ -841,7 +909,7 @@ const permRows = [
 
     const save = $('checkbox-save-preset').checked;
     try {
-      const data = await api('/api/auth/login', {
+      const data = await sshLogin({
         host,
         port,
         username,
@@ -852,7 +920,7 @@ const permRows = [
         connectionId: DB_MODE && selectedConnection ? selectedConnection.id : undefined,
         save: DB_MODE && save ? { storeSecret: CAN_STORE_SECRETS } : undefined,
       });
-      sshSession.set(data.sessionId);
+      if (!attached) sshSession.set(data.sessionId);
       if (data.secretRefused) {
         window.showToast('Host disimpan tanpa password: aktifkan SECURITY_ENABLELOGIN untuk menyimpan password.', 'info', 6000);
       }
@@ -869,9 +937,11 @@ const permRows = [
       }
 
       $('input-password').value = '';
+      $('input-private-key').value = '';
       $('input-passphrase').value = '';
+      if (attached) return openServer({ username, host, port }, data.sessionId);
       window.showToast(`Terhubung ke ${username}@${host}:${port}`, 'success');
-      setUserHost(username, host);
+      setUserHost(username, host, port);
       setPlatform(data.system);
       currentPath = data.system?.homeDir || '/';
       switchToAuthView();
@@ -905,7 +975,7 @@ const permRows = [
     try {
       const data = await api('/api/auth/status');
       if (data.authenticated) {
-        setUserHost(data.user.username, data.user.host);
+        setUserHost(data.user.username, data.user.host, data.user.port);
         setPlatform(data.system);
       } else {
         switchToUnauthView();
@@ -914,6 +984,184 @@ const permRows = [
       console.error(e);
     }
   }
+
+  // ---------- Infrastruktur: pindah server ----------
+  // Setiap server punya sesi SSH sendiri. Berpindah memuat ulang halaman dengan sesi
+  // server tujuan, supaya data atau perintah milik server lama tidak mungkin terbawa.
+  let servers = [];
+  let switching = '';
+  const addressOf = (s) => `${s.username}@${s.host}:${s.port || 22}`;
+  const serverLabel = (s) => s.name || s.host;
+
+  /** Sesi SSH tiap server di tab ini: { alamat: { sid, at } }. Server menutupnya setelah 1 jam tidak dipakai. */
+  function openServers() {
+    try { return JSON.parse(sessionStorage.getItem(OPEN_SERVERS) || '{}'); } catch { return {}; }
+  }
+  function rememberOpen(server, sid) {
+    const all = openServers();
+    if (sid) all[addressOf(server)] = { sid, at: Date.now() };
+    else delete all[addressOf(server)];
+    try { sessionStorage.setItem(OPEN_SERVERS, JSON.stringify(all)); } catch {}
+  }
+  const looksOpen = (entry) => entry && Date.now() - entry.at < 55 * 60_000;
+
+  async function loadServers() {
+    let list = [];
+    try {
+      list = DB_MODE ? (await api('/api/connections')).connections || [] : JSON.parse(localStorage.getItem('ssh_gui_presets') || '[]');
+    } catch (e) {
+      console.error(e);
+    }
+    // Koneksi yang tidak disimpan tetap tampil selama masih terbuka.
+    const known = new Set(list.map(addressOf));
+    if (activeServer && !known.has(addressOf(activeServer))) list.push(activeServer);
+    // Urutan tetap: server tidak melompat-lompat setiap kali dipakai.
+    servers = list.sort((a, b) => serverLabel(a).localeCompare(serverLabel(b), undefined, { numeric: true }) || addressOf(a).localeCompare(addressOf(b)));
+    renderServers();
+  }
+
+  /** Dua huruf nama, atau angka terakhir bila hanya IP. */
+  function serverInitials(s) {
+    const label = serverLabel(s);
+    if (/^\d+(\.\d+){3}$/.test(label)) return label.split('.').pop();
+    const words = label.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+    return ((words[1] ? words[0][0] + words[1][0] : (words[0] || '?').slice(0, 2))).toUpperCase();
+  }
+
+  function renderServers() {
+    const open = openServers();
+    const active = activeServer ? addressOf(activeServer) : '';
+    $('rail-servers').innerHTML = servers.map((s, i) => {
+      const address = addressOf(s);
+      const isActive = address === active;
+      return `<div class="group relative">
+        <button type="button" class="rail-item${isActive ? ' is-active' : ''}" data-server="${i}" title="${escapeHtml(address)}"${isActive ? ' aria-current="true"' : ''}${switching ? ' disabled' : ''}>
+          <span class="rail-tile" translate="no">${switching === address ? '<span class="size-4 animate-spin rounded-full border-2 border-current border-t-transparent"></span>' : escapeHtml(serverInitials(s))}${isActive || looksOpen(open[address]) ? '<span class="rail-dot"></span>' : ''}</span>
+          <span class="rail-text" translate="no"><span class="rail-name">${escapeHtml(serverLabel(s))}</span><span class="rail-sub">${escapeHtml(s.name ? address.replace(/:22$/, '') : s.username)}</span></span>
+        </button>
+        ${s.id ? `<button type="button" class="rail-edit" data-rename-server="${i}" title="Ubah nama" aria-label="Ubah nama"><svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>` : ''}
+      </div>`;
+    }).join('');
+  }
+
+  /** Tanyakan dulu bila ada pekerjaan yang ikut terputus. */
+  async function canLeave() {
+    const reasons = [];
+    window.dispatchEvent(new CustomEvent('app:leave', { detail: reasons }));
+    return !reasons.length || window.confirmDialog({
+      title: 'Pindah server sekarang?',
+      message: `Yang masih berjalan di server ini akan terputus: ${reasons.join(' · ')}`,
+      okText: 'Pindah',
+      danger: true,
+    });
+  }
+
+  function openServer(server, sid) {
+    if (activeServer) rememberOpen(activeServer, sshSession.get());
+    rememberOpen(server, sid);
+    sshSession.set(sid);
+    location.reload();
+  }
+
+  /** Form login untuk server lain. Sesi server sekarang tetap terbuka. */
+  function showConnectForm(server) {
+    loadSavedPresets().then(() => {
+      if (!server) return;
+      $('saved-presets-select').value = server.id || '';
+      if (server.id) $('saved-presets-select').dispatchEvent(new Event('change'));
+      else {
+        $('input-host').value = server.host;
+        $('input-port').value = server.port || 22;
+        $('input-username').value = server.username;
+        $('input-password').focus();
+      }
+    });
+    if (!server) for (const id of ['input-host', 'input-password']) $(id).value = '';
+    $('login-error-msg').classList.add('hidden');
+    $('login-error-msg').classList.remove('flex');
+    $('btn-back-to-app').classList.remove('hidden');
+    closeTerminal();
+    appShell.classList.add('hidden');
+    unauthView.classList.remove('hidden');
+    unauthView.classList.add('flex');
+  }
+
+  $('btn-back-to-app').addEventListener('click', () => {
+    unauthView.classList.add('hidden');
+    unauthView.classList.remove('flex');
+    appShell.classList.remove('hidden');
+  });
+
+  async function switchServer(server) {
+    const address = addressOf(server);
+    if (switching || (activeServer && address === addressOf(activeServer))) return setSidebar(false);
+    if (!(await canLeave())) return;
+    switching = address;
+    renderServers();
+    try {
+      const saved = openServers()[address];
+      if (saved) {
+        const status = await api('/api/auth/status', undefined, { 'X-SSH-Session': saved.sid });
+        // Alamatnya ikut dicocokkan: sesi tidak boleh membuka server yang salah.
+        if (status.authenticated && addressOf(status.user) === address) return openServer(server, saved.sid);
+        rememberOpen(server, null);
+      }
+      if (!server.hasSecret) {
+        setSidebar(false);
+        return showConnectForm(server);
+      }
+      const data = await sshLogin({ host: server.host, port: server.port, username: server.username, connectionId: server.id });
+      return openServer(server, data.sessionId);
+    } catch (err) {
+      window.showToast(`${serverLabel(server)}: ${err.message}`, 'error', 6000);
+    } finally {
+      switching = '';
+      renderServers();
+    }
+  }
+
+  let renamingServer = null;
+  $('rail-servers').addEventListener('click', (e) => {
+    const rename = e.target.closest('[data-rename-server]');
+    if (rename) {
+      renamingServer = servers[rename.dataset.renameServer];
+      $('server-name-address').textContent = addressOf(renamingServer);
+      $('server-name-input').value = renamingServer.name || '';
+      openModal($('server-name-modal'));
+      return $('server-name-input').focus();
+    }
+    const item = e.target.closest('[data-server]');
+    if (item) switchServer(servers[item.dataset.server]);
+  });
+  $('btn-cancel-server-name').addEventListener('click', () => closeModal($('server-name-modal')));
+  $('server-name-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try {
+      await api('/api/connections', { action: 'rename', id: renamingServer.id, name: $('server-name-input').value.trim() });
+      closeModal($('server-name-modal'));
+      loadServers();
+    } catch (err) {
+      window.showToast(err.message, 'error');
+    }
+  });
+  $('rail-add').addEventListener('click', async () => {
+    if (!(await canLeave())) return;
+    setSidebar(false);
+    showConnectForm(null);
+  });
+
+  // Lebar daftar server: pilihan pengguna, atau menyesuaikan layar.
+  const RAIL = 'serverdeck.rail';
+  function setRail(wide) { appShell.dataset.rail = wide ? 'wide' : 'slim'; }
+  let railChoice = null;
+  try { railChoice = localStorage.getItem(RAIL); } catch {}
+  setRail(railChoice ? railChoice === 'wide' : window.innerWidth >= 1440);
+  $('rail-toggle').addEventListener('click', () => {
+    setRail(appShell.dataset.rail !== 'wide');
+    try { localStorage.setItem(RAIL, appShell.dataset.rail); } catch {}
+  });
+  // Koneksi bisa dihapus dari halaman Data.
+  window.addEventListener('app:connections', loadServers);
 
   // ---------- Directory ----------
   async function loadDirectory(path) {
@@ -1365,7 +1613,9 @@ const permRows = [
   });
 
   // ---------- Upload ----------
+  let uploading = 0;
   async function uploadFiles(files) {
+    uploading++;
     for (const file of files) {
       const formData = new FormData();
       formData.append('file', file);
@@ -1379,8 +1629,10 @@ const permRows = [
         window.showToast(`${file.name}: ${err.message}`, 'error');
       }
     }
+    uploading--;
     loadDirectory(currentPath);
   }
+  window.addEventListener('app:leave', (e) => { if (uploading) e.detail.push('Upload file belum selesai'); });
 
   $('file-upload-input').addEventListener('change', async (e) => {
     const files = [...(e.target.files || [])];
@@ -1453,7 +1705,7 @@ const permRows = [
       const data = await api('/api/auth/status');
       hideBoot();
       if (!data.authenticated) return switchToUnauthView();
-      setUserHost(data.user.username, data.user.host);
+      setUserHost(data.user.username, data.user.host, data.user.port);
       setPlatform(data.system);
       currentPath = data.system?.homeDir || '/';
       switchToAuthView();

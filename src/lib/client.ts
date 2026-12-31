@@ -8,6 +8,8 @@ type ToastType = 'success' | 'error' | 'info';
 interface ConfirmOptions {
   title: string;
   message?: string;
+  /** Teks teknis (sidik jari, path) di bawah pesan; tidak diterjemahkan. */
+  detail?: string;
   okText?: string;
   danger?: boolean;
 }

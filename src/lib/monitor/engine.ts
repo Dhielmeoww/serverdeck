@@ -5,6 +5,7 @@
 import { Client, type ConnectConfig } from 'ssh2';
 import { storageMode } from '../config';
 import { getConnectionSecret } from '../db';
+import { hostKeyGuard } from '../host-keys';
 import { send, type Notification } from './notify';
 import { evidenceScript, logScript, parseEvidence, parseProbe, ProbeError, probeScript, redact, type Snapshot } from './probe';
 import { advance, CRITICAL, evaluate, RULE_LABEL, type AlertState, type Baseline, type Condition, type RuleId } from './rules';
@@ -35,6 +36,7 @@ class Remote {
     }
     return new Promise((resolve, reject) => {
       const client = new Client();
+      const guard = hostKeyGuard(secret.host, secret.port, { trustFirst: true });
       const drop = () => {
         if (this.client === client) this.client = null;
       };
@@ -43,7 +45,7 @@ class Remote {
       client.on('error', (err) => {
         drop();
         client.end();
-        reject(err);
+        reject(guard.error ?? err);
       });
       client.on('close', () => {
         drop();
@@ -52,6 +54,7 @@ class Remote {
       const options: ConnectConfig = {
         host: secret.host, port: secret.port, username: secret.username,
         readyTimeout: 20_000, keepaliveInterval: 15_000, keepaliveCountMax: 3,
+        hostVerifier: (key: Buffer) => guard.verify(key),
       };
       if (secret.privateKey) Object.assign(options, { privateKey: secret.privateKey, passphrase: secret.passphrase });
       else Object.assign(options, { password: secret.password, tryKeyboard: true });
@@ -298,7 +301,7 @@ class Watcher {
 }
 
 /** Kirim ke semua channel aktif. false hanya bila ada channel tetapi semuanya gagal. */
-async function broadcast(n: Notification): Promise<boolean> {
+export async function broadcast(n: Notification): Promise<boolean> {
   let channels: store.Channel[];
   try {
     channels = store.activeChannels();

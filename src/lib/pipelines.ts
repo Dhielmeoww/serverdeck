@@ -229,9 +229,12 @@ export function newStep(type: StepType): Step {
   };
 }
 
+/** ID ikut masuk ke atribut HTML: isi file impor yang aneh diganti ID baru. */
+const safeId = (id: unknown) => (typeof id === 'string' && /^[\w-]{1,64}$/.test(id) ? id : uid());
+
 function normalizePipeline(raw: any): Pipeline {
   return {
-    id: String(raw.id || uid()),
+    id: safeId(raw.id),
     name: String(raw.name || 'Pipeline tanpa nama'),
     description: String(raw.description || ''),
     variables: Array.isArray(raw.variables)
@@ -239,17 +242,19 @@ function normalizePipeline(raw: any): Pipeline {
       : [],
     steps: Array.isArray(raw.steps)
       ? raw.steps
-          .filter((s: any) => s && s.type in STEP_TYPES)
+          .filter((s: any) => s && Object.hasOwn(STEP_TYPES, s.type))
           .map((s: any) => ({
             ...newStep(s.type),
             ...s,
-            id: String(s.id || uid()),
+            id: safeId(s.id),
             config: { ...newStep(s.type).config, ...(s.config || {}) },
           }))
       : [],
     createdAt: Number(raw.createdAt) || Date.now(),
     updatedAt: Number(raw.updatedAt) || Date.now(),
-    runs: Array.isArray(raw.runs) ? raw.runs.slice(0, MAX_RUNS) : [],
+    runs: (Array.isArray(raw.runs) ? raw.runs.slice(0, MAX_RUNS) : [])
+      .filter((r: any) => r && Array.isArray(r.steps))
+      .map((r: any) => ({ ...r, id: safeId(r.id), steps: r.steps.map((s: any) => ({ ...s, stepId: safeId(s?.stepId) })) })),
   };
 }
 

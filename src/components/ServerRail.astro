@@ -1,0 +1,21 @@
+---
+// Lapis pertama sidebar: daftar server. Diisi dan dikendalikan script di index.astro.
+import Icon from './Icon.astro';
+---
+
+<nav id="server-rail" class="server-rail" aria-label="Infrastruktur">
+  <div class="rail-head">
+    <p class="rail-title">Infrastruktur</p>
+    <button type="button" id="rail-toggle" class="icon-btn hidden lg:inline-flex" title="Lebarkan atau ciutkan daftar server" aria-label="Lebarkan atau ciutkan daftar server">
+      <Icon name="panel" size={17} />
+    </button>
+    <span class="text-slate-400 lg:hidden"><Icon name="server" size={18} /></span>
+  </div>
+  <div id="rail-servers" class="no-scrollbar min-h-0 flex-1 space-y-1 overflow-y-auto p-2"></div>
+  <div class="shrink-0 border-t border-slate-200 p-2">
+    <button type="button" id="rail-add" class="rail-item">
+      <span class="rail-tile border border-dashed border-slate-300 bg-transparent"><Icon name="plus" size={16} /></span>
+      <span class="rail-text"><span class="rail-name">Tambah server</span></span>
+    </button>
+  </div>
+</nav>

@@ -371,6 +371,9 @@ function loadConversation(): Conversation {
 
 let convo: Conversation = { sessionId: '', messages: [] };
 let chatAbort: AbortController | null = null;
+window.addEventListener('app:leave', (e) => {
+  if (chatAbort) (e as CustomEvent<string[]>).detail.push('Hermes sedang menjawab');
+});
 
 function saveConversation() {
   try {

@@ -1,0 +1,304 @@
+---
+import Icon from './Icon.astro';
+import { storageMode } from '../lib/config';
+
+const ready = storageMode() === 'database';
+---
+
+<section data-view-panel="security" class="hidden">
+  <div class="mb-5 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+    <div class="min-w-0">
+      <h1 class="text-[20px] font-bold tracking-tight text-slate-900">Keamanan</h1>
+      <p class="mt-0.5 text-[13px] text-slate-500">Siapa yang masuk, siapa yang mencoba, dan dari mana.</p>
+    </div>
+    {ready && (
+      <div class="flex items-center gap-2">
+        <select id="sec-days" class="field-input w-auto" aria-label="Rentang waktu">
+          <option value="1">24 jam terakhir</option>
+          <option value="7" selected>7 hari terakhir</option>
+          <option value="30">30 hari terakhir</option>
+          <option value="90">90 hari terakhir</option>
+        </select>
+        <button type="button" id="sec-refresh" class="btn-secondary"><Icon name="refresh" size={16} />Muat ulang</button>
+      </div>
+    )}
+  </div>
+
+  {!ready && (
+    <div class="card p-5">
+      <p class="text-[14px] font-semibold text-slate-900">Belum bisa dipakai</p>
+      <p class="mt-1.5 text-[13px] leading-relaxed text-slate-600">Log keamanan disimpan di database. Aktifkan mode database di docker-compose.yml:</p>
+      <pre class="mt-3 overflow-x-auto rounded-lg bg-slate-950 p-3 font-mono text-[12px] leading-relaxed text-slate-200">environment:
+  - STORAGE_MODE=database
+volumes:
+  - ./serverdeck-data:/data</pre>
+    </div>
+  )}
+
+  {ready && (
+    <div>
+      <div id="sec-kpis" class="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4"></div>
+
+      <div class="mb-5 grid gap-5 lg:grid-cols-2">
+        <div class="card min-w-0 overflow-hidden">
+          <p class="border-b border-slate-100 px-4 py-3 text-[14px] font-semibold text-slate-900">Alamat yang mencoba masuk</p>
+          <div id="sec-attackers"></div>
+        </div>
+        <div class="card min-w-0 overflow-hidden">
+          <p class="border-b border-slate-100 px-4 py-3 text-[14px] font-semibold text-slate-900">Pemeriksaan</p>
+          <div id="sec-checks"></div>
+        </div>
+      </div>
+
+      <div class="mb-5 card overflow-hidden">
+        <div class="flex items-center justify-between gap-3 border-b border-slate-100 px-4 py-2.5">
+          <p class="text-[14px] font-semibold text-slate-900">Log</p>
+          <select id="sec-filter" class="field-input w-auto" aria-label="Jenis kejadian">
+            <option value="all">Semua</option>
+            <option value="bad">Gagal dan mencurigakan</option>
+            <option value="ok">Berhasil masuk</option>
+            <option value="change">Perubahan pengaturan</option>
+          </select>
+        </div>
+        <div id="sec-events"></div>
+        <div id="sec-more" class="hidden border-t border-slate-100 p-3 text-center"><button type="button" class="btn-secondary">Muat lebih banyak</button></div>
+        <p class="border-t border-slate-100 px-4 py-2.5 text-[12px] text-slate-400"><span>Log disimpan 90 hari. Lokasi adalah perkiraan.</span> <a href="https://db-ip.com" target="_blank" rel="noopener noreferrer" class="underline" translate="no">IP Geolocation by DB-IP</a> · <a href="https://www.routeviews.org" target="_blank" rel="noopener noreferrer" class="underline" translate="no">Route Views</a></p>
+      </div>
+
+      <div id="sec-login" class="grid hidden gap-5 lg:grid-cols-2">
+        <form id="sec-policy" class="card min-w-0 p-5">
+          <p class="text-[14px] font-semibold text-slate-900">Kebijakan login</p>
+          <div class="mt-3 grid gap-4 sm:grid-cols-2">
+            <label class="block"><span class="field-label">Kunci setelah gagal</span>
+              <select name="maxAttempts" class="field-input">
+                <option value="3">3 kali</option>
+                <option value="5">5 kali</option>
+                <option value="10">10 kali</option>
+              </select>
+            </label>
+            <label class="block"><span class="field-label">Lama terkunci</span>
+              <select name="lockMinutes" class="field-input">
+                <option value="5">5 menit</option>
+                <option value="15">15 menit</option>
+                <option value="60">1 jam</option>
+                <option value="1440">24 jam</option>
+              </select>
+            </label>
+          </div>
+          <p class="mt-4 field-label">Kirim alert ke Telegram dan Discord saat:</p>
+          <label class="mt-1.5 flex items-center gap-2 text-[13px] text-slate-700"><input type="checkbox" name="alertAttack" /><span>Ada yang mencoba menebak password</span></label>
+          <label class="mt-1.5 flex items-center gap-2 text-[13px] text-slate-700"><input type="checkbox" name="alertDevice" /><span>Login dari perangkat baru</span></label>
+          <button type="submit" class="btn-primary mt-4">Simpan</button>
+        </form>
+        <div id="sec-access" class="card min-w-0 p-5">
+          <p class="text-[14px] font-semibold text-slate-900">Akses login</p>
+          <div id="sec-2fa" class="mt-3"></div>
+          <div class="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
+            <p class="text-[13px] text-slate-600">Keluarkan semua browser yang sedang login, termasuk yang ini.</p>
+            <button type="button" id="sec-logout-all" class="btn-secondary">Keluar dari semua perangkat</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  )}
+</section>
+
+<script>
+  import { api, confirmAction, escapeHtml, formatRelative, ICON, onView, svg, toast } from '../lib/client';
+
+  interface Place { country: string | null; network: string | null; local: boolean }
+  interface State {
+    loginEnabled: boolean; twoFactor: boolean; recoveryLeft: number; exampleSecret: boolean; shortPassword: boolean; https: boolean; channels: number;
+    policy: { maxAttempts: number; lockMinutes: number; alertAttack: boolean; alertDevice: boolean };
+    ip: Place & { address: string; hidden: boolean };
+  }
+  interface Events {
+    totals: { ok: number; failed: number; blocked: number; probes: number; sources: number };
+    attackers: (Place & { ip: string; attempts: number; lastAt: number; kinds: string[]; locked: boolean })[];
+    events: (Place & { id: number; kind: string; ip: string; username: string; detail: string; agent: string; at: number; count: number })[];
+    more: boolean;
+  }
+
+  const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+  const root = document.querySelector<HTMLElement>('[data-view-panel="security"]')!;
+  const PAGE = 50;
+  let limit = PAGE;
+
+  const KIND: Record<string, [label: string, tone: string]> = {
+    login_ok: ['Login berhasil', 'green'], login_failed: ['Password salah', 'red'], code_failed: ['Kode verifikasi salah', 'red'],
+    login_blocked: ['Ditolak, sedang terkunci', 'red'], logout: ['Keluar', 'slate'],
+    ssh_ok: ['Login SSH berhasil', 'green'], ssh_failed: ['Login SSH gagal', 'amber'], host_key_changed: ['Kunci host SSH berubah', 'red'],
+    mcp_denied: ['Token MCP ditolak', 'amber'], probe: ['Pemindaian celah', 'amber'],
+    twofa_on: ['Verifikasi dua langkah diaktifkan', 'green'], twofa_off: ['Verifikasi dua langkah dimatikan', 'amber'],
+    logout_all: ['Semua perangkat dikeluarkan', 'slate'], policy_changed: ['Kebijakan login diubah', 'slate'], token_created: ['Token MCP dibuat', 'amber'],
+  };
+  const empty = (text: string) => `<p class="px-4 py-10 text-center text-[13px] text-slate-400">${text}</p>`;
+  const count = (n: number) => n.toLocaleString(document.documentElement.lang);
+
+  function place(p: Place): string {
+    if (p.local) return '<span>Jaringan lokal</span>';
+    if (!p.country && !p.network) return '<span>Lokasi tidak diketahui</span>';
+    const country = p.country && new Intl.DisplayNames([document.documentElement.lang], { type: 'region' }).of(p.country);
+    return `<span translate="no">${escapeHtml([country, p.network].filter(Boolean).join(' · '))}</span>`;
+  }
+
+  /** "Chrome · Windows" untuk browser, nama program apa adanya untuk yang lain. */
+  function device(agent: string): string {
+    const browser = agent.match(/(Edg|OPR|Firefox|Chrome|CriOS|FxiOS|Version)\/\d+/)?.[1];
+    if (!agent.startsWith('Mozilla/') || !browser) return agent.slice(0, 60);
+    const name = ({ Edg: 'Edge', OPR: 'Opera', CriOS: 'Chrome', FxiOS: 'Firefox', Version: 'Safari' } as Record<string, string>)[browser] ?? browser;
+    const real = /Edg\//.test(agent) ? 'Edge' : /OPR\//.test(agent) ? 'Opera' : name;
+    const os = agent.match(/iPhone|iPad|Android|Windows|Mac OS X|Linux/)?.[0].replace('Mac OS X', 'macOS') ?? '';
+    return [real, os].filter(Boolean).join(' · ');
+  }
+
+  function tile(label: string, value: number, sub: string, bad = false) {
+    return `<div class="card px-4 py-3.5">
+      <p class="text-[12px] font-medium text-slate-500">${label}</p>
+      <p class="mt-1 text-[20px] font-bold tracking-tight ${bad && value ? 'text-red-600' : 'text-slate-900'}">${count(value)}</p>
+      <p class="mt-0.5 text-[12px] text-slate-400">${sub}</p>
+    </div>`;
+  }
+
+  async function loadEvents() {
+    let d: Events;
+    try {
+      d = await api<Events>(`/api/security-events?days=${$<HTMLSelectElement>('sec-days').value}&filter=${$<HTMLSelectElement>('sec-filter').value}&limit=${limit}`);
+    } catch (err: any) {
+      $('sec-events').innerHTML = empty(escapeHtml(err.message));
+      return;
+    }
+    $('sec-kpis').innerHTML = tile('Login berhasil', d.totals.ok, 'login web')
+      + tile('Login gagal', d.totals.failed, 'password atau kode salah', true)
+      + tile('Ditolak saat terkunci', d.totals.blocked, 'percobaan tidak diperiksa', true)
+      + tile('Pemindaian', d.totals.probes, 'pencarian celah dan token palsu');
+    $('sec-attackers').innerHTML = d.attackers.map((a) => `<div class="flex items-start gap-3 border-b border-slate-100 px-4 py-2.5 last:border-0">
+        <div class="min-w-0 flex-1">
+          <p class="flex flex-wrap items-center gap-2"><code class="break-all font-mono text-[12.5px] font-medium text-slate-900">${escapeHtml(a.ip)}</code>${a.locked ? '<span class="badge badge-red">Terkunci</span>' : ''}</p>
+          <p class="mt-0.5 break-words text-[12px] text-slate-500">${place(a)}</p>
+          <p class="text-[12px] text-slate-400">${a.kinds.map((k) => `<span>${KIND[k]?.[0] ?? escapeHtml(k)}</span>`).join(', ')}</p>
+        </div>
+        <div class="shrink-0 text-right"><p class="text-[13px] font-semibold tabular-nums text-slate-900">${count(a.attempts)}×</p><p class="text-[12px] text-slate-400">${formatRelative(a.lastAt)}</p></div>
+      </div>`).join('') || empty('Tidak ada percobaan masuk.');
+    $('sec-events').innerHTML = d.events.map((e) => {
+      const [label, tone] = KIND[e.kind] ?? [escapeHtml(e.kind), 'slate'];
+      const fresh = e.kind === 'login_ok' && e.detail === 'new-device';
+      return `<div class="grid gap-x-4 gap-y-1 border-b border-slate-100 px-4 py-2.5 text-[12.5px] last:border-0 md:grid-cols-[minmax(0,5fr)_minmax(0,5fr)_minmax(0,4fr)]">
+        <div class="min-w-0">
+          <p class="flex flex-wrap items-center gap-1.5"><span class="badge badge-${tone}">${label}</span>${e.count > 1 ? `<span class="font-semibold tabular-nums text-slate-900">${count(e.count)}×</span>` : ''}${fresh ? '<span class="badge badge-amber">Perangkat baru</span>' : ''}</p>
+          ${e.detail && !fresh ? `<p class="mt-1 break-all font-mono text-[11.5px] text-slate-500">${escapeHtml(e.detail)}</p>` : ''}
+        </div>
+        <div class="min-w-0"><code class="break-all font-mono text-slate-900">${escapeHtml(e.ip)}</code><p class="break-words text-[12px] text-slate-500">${place(e)}</p></div>
+        <div class="min-w-0 text-slate-500"><p>${new Date(e.at).toLocaleString(document.documentElement.lang, { dateStyle: 'medium', timeStyle: 'medium' })}</p><p class="break-words text-[12px] text-slate-400" title="${escapeHtml(e.agent)}" translate="no">${escapeHtml([e.username, device(e.agent)].filter(Boolean).join(' · '))}</p></div>
+      </div>`;
+    }).join('') || empty('Belum ada catatan.');
+    $('sec-more').classList.toggle('hidden', !d.more);
+  }
+
+  // ---------- Pemeriksaan, kebijakan, 2FA ----------
+
+  const input = (name: string, label: string, attrs: string) =>
+    `<label class="block w-full sm:w-60"><span class="field-label">${label}</span><input name="${name}" required class="field-input" ${attrs} /></label>`;
+  const PASSWORD = input('password', 'Password login web', 'type="password" autocomplete="current-password"');
+  const CODE = input('code', 'Kode verifikasi', 'type="text" autocomplete="one-time-code" maxlength="20"');
+
+  function check(ok: boolean, title: string, help: string) {
+    return `<div class="flex gap-2.5 border-b border-slate-100 px-4 py-2.5 last:border-0">
+      ${ok ? svg(ICON.check, 'mt-0.5 size-4 shrink-0 text-brand-600', 2.4) : svg(ICON.alert, 'mt-0.5 size-4 shrink-0 text-amber-600')}
+      <div class="min-w-0"><p class="text-[13px] font-medium text-slate-900">${title}</p>${ok ? '' : `<p class="mt-0.5 break-words text-[12px] leading-relaxed text-slate-500">${help}</p>`}</div>
+    </div>`;
+  }
+
+  async function loadState() {
+    let s: State;
+    try {
+      s = await api<State>('/api/security');
+    } catch (err: any) {
+      $('sec-checks').innerHTML = empty(escapeHtml(err.message));
+      return;
+    }
+    $('sec-checks').innerHTML = check(s.loginEnabled, 'Login web', 'Siapa pun yang bisa membuka alamat ini bisa memakai ServerDeck. Set <code class="font-mono">SECURITY_ENABLELOGIN=true</code>.')
+      + (s.loginEnabled ? check(!s.shortPassword, 'Password minimal 12 karakter', 'Pakai password yang lebih panjang di <code class="font-mono">SECURITY_PASSWORD</code>.')
+        + check(s.twoFactor, 'Verifikasi dua langkah', 'Password yang bocor saja sudah cukup untuk masuk. Aktifkan di bagian Akses login.') : '')
+      + check(!s.exampleSecret, 'Kunci enkripsi', '<b>SECURITY_SECRET masih nilai contoh.</b> Orang yang mendapat file backup bisa membuka isinya. Pindahkan nilai lama ke <code class="font-mono">SECURITY_SECRET_OLD</code>, isi <code class="font-mono">SECURITY_SECRET</code> dengan nilai acak baru, lalu jalankan ulang container. Data dienkripsi ulang otomatis.')
+      + check(s.https, 'Koneksi HTTPS', 'Password bisa disadap di jaringan. Pasang reverse proxy dengan SSL.')
+      + check(!s.ip.hidden, 'IP asli pengunjung', 'Ada reverse proxy di depan ServerDeck, sehingga semua pengunjung tercatat dengan IP proxy. Set <code class="font-mono">TRUST_PROXY=true</code> dan kirim header <code class="font-mono">X-Forwarded-For</code> dari proxy.')
+      + check(s.channels > 0, 'Alert Telegram atau Discord', 'Belum ada channel aktif. Tambahkan di halaman Monitoring.')
+      + `<div class="px-4 py-2.5 text-[12px] text-slate-500"><span>IP kamu sekarang:</span> <code class="break-all font-mono text-slate-900">${escapeHtml(s.ip.address)}</code> · ${place(s.ip)}</div>`;
+    $('sec-login').classList.toggle('hidden', !s.loginEnabled);
+    const form = $<HTMLFormElement>('sec-policy');
+    for (const name of ['maxAttempts', 'lockMinutes'] as const) (form.elements.namedItem(name) as HTMLSelectElement).value = String(s.policy[name]);
+    for (const name of ['alertAttack', 'alertDevice'] as const) (form.elements.namedItem(name) as HTMLInputElement).checked = s.policy[name];
+    $('sec-2fa').innerHTML = s.twoFactor
+      ? `<p class="flex flex-wrap items-center gap-2 text-[13px] text-slate-600"><span class="badge badge-green">${svg(ICON.check, 'size-3', 2.4)}Aktif</span><span>Verifikasi dua langkah</span><span class="text-slate-400">${Number(s.recoveryLeft)} kode pemulihan tersisa</span></p>
+        <form data-security="disable" class="mt-3 flex flex-wrap items-end gap-3">${PASSWORD}${CODE}<button class="btn-secondary">Matikan</button></form>`
+      : `<p class="text-[13px] leading-relaxed text-slate-600">Verifikasi dua langkah meminta kode dari ponselmu saat login, sehingga password yang bocor saja tidak cukup.</p>
+        <form data-security="setup" class="mt-3 flex flex-wrap items-end gap-3">${PASSWORD}<button class="btn-primary">Aktifkan</button></form>`;
+  }
+
+  const load = () => Promise.all([loadEvents(), loadState()]);
+
+  if ($('sec-events')) {
+    $('sec-refresh').addEventListener('click', loadEvents);
+    for (const id of ['sec-days', 'sec-filter']) $(id).addEventListener('change', () => {
+      limit = PAGE;
+      loadEvents();
+    });
+    $('sec-more').addEventListener('click', () => {
+      limit += 100;
+      loadEvents();
+    });
+    $('sec-policy').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const f = new FormData(e.target as HTMLFormElement);
+      await api('/api/security', { action: 'policy', maxAttempts: f.get('maxAttempts'), lockMinutes: f.get('lockMinutes'), alertAttack: f.has('alertAttack'), alertDevice: f.has('alertDevice') })
+        .then(() => toast('Kebijakan login disimpan', 'success')).catch((err) => toast(err.message, 'error'));
+      loadEvents();
+    });
+    $('sec-access').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const form = e.target as HTMLFormElement;
+      const action = form.dataset.security!;
+      const button = form.querySelector('button')!;
+      button.disabled = true;
+      try {
+        const res = await api('/api/security', { action, ...Object.fromEntries(new FormData(form)) });
+        if (action === 'setup') {
+          $('sec-2fa').innerHTML = `<div class="flex flex-col gap-5 sm:flex-row">
+            <img src="${escapeHtml(res.qr)}" alt="Kode QR" class="size-44 shrink-0 rounded-lg border border-slate-200 bg-white" />
+            <div class="min-w-0 flex-1">
+              <p class="text-[13px] leading-relaxed text-slate-600">Pindai dengan aplikasi authenticator (Google Authenticator, Aegis, 1Password), atau ketik kunci ini:</p>
+              <code class="mt-2 block break-all font-mono text-[12.5px] text-slate-900">${escapeHtml(res.secret)}</code>
+              <form data-security="enable" class="mt-4 flex flex-wrap items-end gap-3">${CODE}<button class="btn-primary">Konfirmasi</button></form>
+            </div></div>`;
+          $('sec-2fa').querySelector('input')!.focus();
+        } else if (action === 'enable') {
+          $('sec-2fa').innerHTML = `<p class="text-[13px] font-medium text-slate-900">Verifikasi dua langkah aktif. Simpan kode pemulihan ini sekarang.</p>
+            <p class="mt-1 text-[13px] leading-relaxed text-slate-600">Setiap kode hanya berlaku sekali, untuk login bila ponselmu hilang. Kode ini tidak ditampilkan lagi.</p>
+            <pre class="mt-3 rounded-lg bg-slate-950 p-3 font-mono text-[12.5px] leading-relaxed text-slate-200">${escapeHtml(res.recovery.join('\n'))}</pre>
+            <button type="button" id="sec-2fa-done" class="btn-primary mt-3">Sudah saya simpan</button>`;
+        } else {
+          toast('Verifikasi dua langkah dimatikan', 'info');
+          loadState();
+        }
+      } catch (err: any) {
+        toast(err.message, 'error');
+      } finally {
+        button.disabled = false;
+      }
+      loadEvents();
+    });
+    $('sec-access').addEventListener('click', async (e) => {
+      const target = e.target as HTMLElement;
+      if (target.closest('#sec-2fa-done')) return void loadState();
+      if (!target.closest('#sec-logout-all')) return;
+      const ok = await confirmAction({ title: 'Keluar dari semua perangkat?', message: 'Semua browser harus login lagi, termasuk yang ini. Token MCP tetap berlaku.', okText: 'Keluarkan semua' });
+      if (!ok) return;
+      await api('/api/security', { action: 'logout-all' }).then(() => { location.href = '/login'; }).catch((err) => toast(err.message, 'error'));
+    });
+    setInterval(() => {
+      if (!document.hidden && !root.classList.contains('hidden') && document.getElementById('app-container')?.dataset.view === 'security') loadEvents();
+    }, 30_000);
+    onView('security', load);
+  }
+</script>

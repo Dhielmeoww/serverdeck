@@ -20,7 +20,7 @@ Aplikasi web untuk mengelola server Linux dan Windows lewat SSH: file, terminal,
 | **Bahasa** | Indonesia, Inggris, Jepang, Mandarin, dan Korea. Mengikuti bahasa browser sampai kamu memilih sendiri |
 | **Tema** | Ikuti sistem, terang, pasir, gelap, malam, dan hitam. Tersimpan per browser |
 
-Satu tab browser terhubung ke satu server.
+Server tersimpan tampil di kolom **Infrastruktur** di kiri. Klik untuk berpindah; server yang sudah dibuka tetap terhubung, jadi tidak perlu login lagi. Sesi SSH terikat pada login web-mu dan semuanya ditutup saat keluar aplikasi atau setelah satu jam tidak dipakai.
 
 ## Instalasi
 
@@ -68,6 +68,29 @@ Daftar variabel konfigurasi ada di [README bahasa Inggris](README.md#configurati
 - Tidak ada data yang dikirim ke pihak ketiga, kecuali alert ke channel Telegram atau Discord yang kamu tambahkan dan hasil yang diminta klien MCP yang kamu hubungkan.
 
 Untuk cadangan, salin folder `serverdeck-data` dan simpan nilai `SECURITY_SECRET`.
+
+## Keamanan
+
+- **Halaman Keamanan:** semua login, percobaan gagal, login SSH, dan pemindaian celah, lengkap dengan IP, negara, dan jaringannya. Kebijakan penguncian dan alert Telegram/Discord juga diatur di sana (mode database). Lokasi dibaca dari database offline; tidak ada IP yang dikirim ke pihak ketiga.
+- **Di balik reverse proxy,** isi `TRUST_PROXY=true` supaya IP asli pengunjung tercatat, dan pastikan proxy mengirimnya. Untuk Nginx:
+  ```nginx
+  proxy_set_header Host              $host;
+  proxy_set_header X-Forwarded-Proto $scheme;
+  proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+  ```
+  Bila ada dua proxy, misalnya Cloudflare dan Nginx, isi `TRUST_PROXY=2`. Kosongkan bila tanpa proxy.
+- **Verifikasi dua langkah:** aktifkan di **Keamanan → Akses login** (mode database). Simpan kode pemulihannya. Bila ponsel dan kode hilang, reset di server:
+  ```bash
+  docker exec serverdeck sqlite3 /data/serverdeck.db "DELETE FROM settings WHERE key='totp'"
+  ```
+- **Kunci host SSH:** login pertama ke sebuah server menampilkan sidik jarinya. Cocokkan dengan hasil perintah ini di server:
+  ```bash
+  for f in /etc/ssh/ssh_host_*_key.pub; do ssh-keygen -lf "$f"; done
+  ```
+  Bila kuncinya berubah, ServerDeck berhenti sebelum mengirim password.
+- **Password contoh** seperti `ganti-password-ini` ditolak.
+- **Pakai HTTPS.** Di balik reverse proxy di server yang sama, tulis port sebagai `127.0.0.1:3000:3000` supaya tidak bisa dibuka langsung. Untuk pemakaian pribadi, VPN seperti Tailscale atau WireGuard lebih aman lagi.
+- **Mengganti `SECURITY_SECRET`:** cadangkan `serverdeck-data`, pindahkan nilai sekarang ke `SECURITY_SECRET_OLD`, isi `SECURITY_SECRET` baru, lalu `docker compose up -d`. Data dienkripsi ulang saat start. Setelah itu hapus `SECURITY_SECRET_OLD`.
 
 ## Monitoring
 

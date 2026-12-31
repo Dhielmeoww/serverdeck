@@ -97,6 +97,7 @@ const { title = 'ServerDeck' } = Astro.props;
         </span>
         <p id="confirm-title" class="dialog-title">Are you sure?</p>
         <p id="confirm-message" class="dialog-subtitle"></p>
+        <pre id="confirm-detail" class="mt-3 hidden whitespace-pre-wrap break-all rounded-lg bg-slate-100 p-3 text-left font-mono text-[12px] leading-relaxed text-slate-800"></pre>
         <div class="mt-6 grid grid-cols-2 gap-2">
           <button type="button" id="confirm-cancel" class="btn-secondary">Batal</button>
           <button type="button" id="confirm-ok" class="btn-danger">Ya, lanjutkan</button>
@@ -136,7 +137,7 @@ const { title = 'ServerDeck' } = Astro.props;
         }, duration);
       };
 
-      window.confirmDialog = function ({ title, message = '', okText = 'Ya, lanjutkan', danger = true }) {
+      window.confirmDialog = function ({ title, message = '', detail = '', okText = 'Ya, lanjutkan', danger = true }) {
         const dialog = document.getElementById('confirm-dialog');
         const ok = document.getElementById('confirm-ok');
         const cancel = document.getElementById('confirm-cancel');
@@ -144,6 +145,8 @@ const { title = 'ServerDeck' } = Astro.props;
 
         document.getElementById('confirm-title').textContent = title;
         document.getElementById('confirm-message').textContent = message;
+        document.getElementById('confirm-detail').textContent = detail;
+        document.getElementById('confirm-detail').classList.toggle('hidden', !detail);
         ok.textContent = okText;
         ok.className = danger ? 'btn-danger' : 'btn-primary';
         icon.className = `mx-auto mb-3 inline-flex size-12 items-center justify-center rounded-full ${danger ? 'bg-red-50 text-red-600' : 'bg-amber-50 text-amber-600'}`;

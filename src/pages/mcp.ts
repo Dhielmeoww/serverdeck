@@ -9,6 +9,7 @@ import { loginEnabled } from '../lib/app-auth';
 import { storageMode } from '../lib/config';
 import { listConnections } from '../lib/db';
 import { checkArgs, toolsFor } from '../lib/mcp/tools';
+import { record } from '../lib/security-log';
 import { findToken, writeLog, type McpToken } from '../lib/mcp/tokens';
 
 export const prerender = false;
@@ -52,7 +53,8 @@ async function callTool(params: any, token: McpToken) {
   }
 }
 
-export const POST: APIRoute = async ({ request, url }) => {
+export const POST: APIRoute = async (context) => {
+  const { request, url } = context;
   // Token memakai kredensial tersimpan, jadi syaratnya sama dengan menyimpan password.
   if (storageMode() !== 'database' || !loginEnabled()) return rpcError(undefined, -32600, 'MCP needs STORAGE_MODE=database and web login.', 404);
 
@@ -65,6 +67,7 @@ export const POST: APIRoute = async ({ request, url }) => {
 
   const bearer = request.headers.get('authorization')?.match(/^Bearer\s+(\S+)$/i)?.[1];
   const token = bearer ? findToken(bearer) : null;
+  if (bearer && !token) record(context, 'mcp_denied');
   if (!token) return reply({ jsonrpc: '2.0', error: { code: -32600, message: 'Missing, expired or invalid token' } }, 401, { 'WWW-Authenticate': 'Bearer realm="serverdeck"' });
 
   const text = await request.text();

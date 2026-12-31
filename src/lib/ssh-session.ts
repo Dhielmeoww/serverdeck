@@ -1,5 +1,6 @@
 import { Client, type ClientChannel, type ConnectConfig, type SFTPWrapper } from 'ssh2';
 import { nanoid } from 'nanoid';
+import { hostKeyGuard } from './host-keys';
 
 /** Unix: sh/bash/zsh. Windows: OpenSSH dengan DefaultShell cmd.exe atau PowerShell. */
 export type Platform = 'unix' | 'windows';
@@ -7,6 +8,8 @@ export type Shell = 'sh' | 'cmd' | 'powershell';
 
 export interface SSHSessionInfo {
   id: string;
+  /** ID login web yang membukanya; INTERNAL untuk tugas latar belakang. */
+  owner: string;
   host: string;
   port: number;
   username: string;
@@ -128,6 +131,8 @@ export interface SystemInfo {
   shell?: Shell;
 }
 
+const INTERNAL = 'internal';
+
 // In-memory sessions store
 const sessions = new Map<string, SSHSessionInfo>();
 
@@ -188,11 +193,18 @@ export class SSHManager {
     password?: string;
     privateKey?: string;
     passphrase?: string;
+    /** Sidik jari kunci host yang disetujui pengguna. */
+    hostKey?: string;
+    /** Catat kunci host pertama tanpa bertanya (tugas latar belakang). */
+    trustFirst?: boolean;
+    /** ID login web. Kosong bila login web dimatikan. */
+    owner?: string;
   }): Promise<{ sessionId: string; sessionInfo: { host: string; port: number; username: string } }> {
     return new Promise((resolve, reject) => {
       const client = new Client();
       const sessionId = nanoid(32);
       const port = config.port || 22;
+      const guard = hostKeyGuard(config.host, port, { approved: config.hostKey, trustFirst: config.trustFirst });
 
       let timer: NodeJS.Timeout | null = setTimeout(() => {
         client.end();
@@ -213,6 +225,7 @@ export class SSHManager {
 
           const session: SSHSessionInfo = {
             id: sessionId,
+            owner: config.owner ?? INTERNAL,
             host: config.host,
             port,
             username: config.username,
@@ -259,7 +272,7 @@ export class SSHManager {
       client.on('error', (err) => {
         if (timer) clearTimeout(timer);
         timer = null;
-        reject(err);
+        reject(guard.error ?? err);
       });
 
       const connectOpts: ConnectConfig = {
@@ -268,6 +281,7 @@ export class SSHManager {
         username: config.username,
         readyTimeout: 15000,
         keepaliveInterval: 10000,
+        hostVerifier: (key: Buffer) => guard.verify(key),
       };
 
       if (config.privateKey) {
@@ -407,6 +421,16 @@ export class SSHManager {
     const res = await this.execCommand(sessionId, command, 60_000);
     if (res.exitCode !== 0) throw new Error(`${context}: ${(res.stderr || res.stdout).trim() || `exit code ${res.exitCode}`}`);
     return res;
+  }
+
+  /** Sesi hanya boleh dipakai oleh login yang membukanya. */
+  static isOwner(sessionId: string, owner: string): boolean {
+    return sessions.get(sessionId)?.owner === owner;
+  }
+
+  /** Tutup semua sesi milik satu login, atau semua login bila tanpa `owner`. Tugas latar belakang tidak tersentuh. */
+  static closeOwned(owner?: string) {
+    for (const s of [...sessions.values()]) if (s.owner !== INTERNAL && (owner === undefined || s.owner === owner)) this.closeSession(s.id);
   }
 
   /** Cek keberadaan sesi tanpa memperbarui lastActive (untuk tugas latar belakang). */

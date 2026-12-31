@@ -1,8 +1,10 @@
 import type { APIRoute } from 'astro';
+import { HostKeyError } from '../../../lib/host-keys';
 import { SSHManager } from '../../../lib/ssh-session';
 import { clearLegacySessionCookie } from '../../../lib/auth-cookie';
 import { storageMode } from '../../../lib/config';
 import { getConnectionSecret, saveConnection, touchConnection } from '../../../lib/db';
+import { record, type EventKind } from '../../../lib/security-log';
 import { loginEnabled } from '../../../lib/app-auth';
 
 export const prerender = false;
@@ -13,7 +15,7 @@ const json = (data: unknown, status = 200) =>
 /**
  * Buka sesi SSH untuk tab ini.
  *
- *   { host, port, username, password | privateKey, passphrase?, save? }
+ *   { host, port, username, password | privateKey, passphrase?, save?, hostKey? }
  *   { connectionId, password? }   koneksi tersimpan (mode database); password
  *                                 tersimpan dibuka di server, tidak pernah ke browser.
  *
@@ -22,6 +24,8 @@ const json = (data: unknown, status = 200) =>
  * orang yang sekadar tahu alamat ServerDeck tidak bisa memakai password tersimpan.
  */
 export const POST: APIRoute = async (context) => {
+  let target = '';
+  const log = (kind: EventKind) => target && record(context, kind, { username: context.locals.appUser, detail: target });
   try {
     const body = await context.request.json();
     const dbMode = storageMode() === 'database';
@@ -54,7 +58,10 @@ export const POST: APIRoute = async (context) => {
       return json({ error: connectionId ? 'Password untuk koneksi ini tidak tersimpan. Isi password lalu coba lagi.' : 'Password atau private key wajib diisi' }, 400);
     }
 
-    const { sessionId, sessionInfo } = await SSHManager.createSession({ host, port, username, password, privateKey, passphrase });
+    target = `${username}@${host}:${port}`;
+    const { sessionId, sessionInfo } = await SSHManager.createSession({ host, port, username, password, privateKey, passphrase, owner: context.locals.loginId ?? '', hostKey: body.hostKey ? String(body.hostKey) : undefined });
+    log('ssh_ok');
+    target = '';
     clearLegacySessionCookie(context);
 
     let savedId: string | undefined;
@@ -81,6 +88,10 @@ export const POST: APIRoute = async (context) => {
       secretRefused: Boolean(body.save?.storeSecret) && dbMode && !loginEnabled(),
     });
   } catch (error: any) {
+    if (!(error instanceof HostKeyError)) log('ssh_failed');
+    else if (error.code === 'host_key_changed') log('host_key_changed');
+    // Belum ada password yang terkirim: browser meminta persetujuan lalu mencoba lagi.
+    if (error instanceof HostKeyError) return json({ error: error.message, code: error.code, fingerprint: error.fingerprint, previous: error.previous }, 409);
     console.error('Login error:', error?.message || error);
     return json({ error: error.message || 'Failed to connect to SSH server' }, 401);
   }

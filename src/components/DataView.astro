@@ -147,7 +147,7 @@ SELECT name FROM pipelines;
       alerts.push(alert('red', '<b>Folder data bukan volume.</b> Database berada di dalam container dan akan <b>hilang saat container dibuat ulang</b> (misalnya update image). Tambahkan <code class="font-mono">volumes: - ./serverdeck-data:/data</code> di docker-compose.yml.'));
     }
     if (d.keySource === 'file') {
-      alerts.push(alert('amber', 'Kunci enkripsi dibuat otomatis dan disimpan di folder data yang sama dengan database. Untuk keamanan lebih, set <code class="font-mono">SECURITY_SECRET</code> di environment sebelum menyimpan password (password yang sudah tersimpan perlu disimpan ulang setelah kunci diganti).'));
+      alerts.push(alert('amber', 'Kunci enkripsi dibuat otomatis dan disimpan di folder data yang sama dengan database. Untuk keamanan lebih, set <code class="font-mono">SECURITY_SECRET</code> di environment. Data yang sudah tersimpan dienkripsi ulang otomatis.'));
     }
     $('dt-alerts').innerHTML = alerts.join('');
 
@@ -214,7 +214,10 @@ SELECT name FROM pipelines;
     if (act.dataset.act === 'delete') {
       const ok = await confirmAction({ title: 'Hapus koneksi ini?', message: 'Koneksi beserta password tersimpannya dihapus dari database.', okText: 'Hapus' });
       if (!ok) return;
-      await api('/api/connections', { action: 'delete', id }).then(() => toast('Koneksi dihapus', 'success')).catch((err) => toast(err.message, 'error'));
+      await api('/api/connections', { action: 'delete', id }).then(() => {
+        toast('Koneksi dihapus', 'success');
+        window.dispatchEvent(new Event('app:connections'));
+      }).catch((err) => toast(err.message, 'error'));
     }
     load();
   });

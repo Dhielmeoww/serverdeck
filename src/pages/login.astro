@@ -2,18 +2,25 @@
 import Layout from '../layouts/Layout.astro';
 import Icon from '../components/Icon.astro';
 import LoginShell from '../components/LoginShell.astro';
-import { loginMisconfigured } from '../lib/app-auth';
+import { loginPolicy, loginProblem } from '../lib/app-auth';
 
 export const prerender = false;
 
-const misconfigured = loginMisconfigured();
+const problem = loginProblem();
+const policy = loginPolicy();
+const misconfigured = problem !== null;
 ---
 
 <Layout title="Masuk · ServerDeck">
   <LoginShell title="Masuk" subtitle="Setelah ini, hubungkan server SSH-mu.">
       <form id="app-login-form" class="space-y-5">
         <div id="app-login-error" class:list={['gap-2.5 rounded-lg border border-red-100 bg-red-50 px-3 py-2.5 text-[13px] text-red-700', misconfigured ? 'flex' : 'hidden']}>
-          {misconfigured && (
+          {problem === 'example' && (
+            <span>
+              <code class="font-mono">SECURITY_PASSWORD</code> masih memakai nilai contoh atau terlalu mudah ditebak. Ganti di environment Docker, lalu jalankan ulang container.
+            </span>
+          )}
+          {problem === 'empty' && (
             <span>
               Login aktif (<code class="font-mono">SECURITY_ENABLELOGIN=true</code>) tetapi{' '}
               <code class="font-mono">SECURITY_USERNAME</code> / <code class="font-mono">SECURITY_PASSWORD</code> belum diatur.
@@ -37,6 +44,12 @@ const misconfigured = loginMisconfigured();
           </div>
         </div>
 
+        <div id="app-code-field" class="hidden">
+          <label for="app-code" class="field-label">Kode verifikasi</label>
+          <input id="app-code" type="text" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" maxlength="20" class="field-input h-11 font-mono text-sm tracking-widest" />
+          <p class="mt-1.5 text-[12px] leading-relaxed text-slate-500">Dari aplikasi authenticator, atau salah satu kode pemulihan.</p>
+        </div>
+
         <button type="submit" id="app-login-submit" class="btn-primary login-submit w-full text-sm" disabled={misconfigured}>
           <span id="app-login-spinner" class="hidden size-4 animate-spin rounded-full border-2 border-white border-t-transparent"></span>
           <span id="app-login-text">Masuk</span>
@@ -44,7 +57,7 @@ const misconfigured = loginMisconfigured();
       </form>
 
       <p class="mt-6 border-t border-slate-200 pt-5 text-[12px] text-slate-500 leading-relaxed">
-        Setelah 5 percobaan gagal, login dikunci 5 menit.
+        Setelah {policy.maxAttempts} percobaan gagal, login dikunci {policy.lockMinutes} menit.
       </p>
   </LoginShell>
 </Layout>
@@ -54,6 +67,14 @@ const misconfigured = loginMisconfigured();
   const errorBox = document.getElementById('app-login-error')!;
   const submit = document.getElementById('app-login-submit') as HTMLButtonElement;
   const password = document.getElementById('app-password') as HTMLInputElement;
+  const codeField = document.getElementById('app-code-field')!;
+  const code = document.getElementById('app-code') as HTMLInputElement;
+
+  const idle = () => {
+    submit.disabled = false;
+    document.getElementById('app-login-spinner')!.classList.add('hidden');
+    document.getElementById('app-login-text')!.textContent = 'Masuk';
+  };
 
   document.getElementById('app-toggle-password')!.addEventListener('click', () => {
     password.type = password.type === 'password' ? 'text' : 'password';
@@ -76,19 +97,25 @@ const misconfigured = loginMisconfigured();
         body: JSON.stringify({
           username: (document.getElementById('app-username') as HTMLInputElement).value,
           password: password.value,
+          code: code.value,
         }),
       });
       const data = await res.json().catch(() => ({}));
+      if (data.needCode) {
+        codeField.classList.remove('hidden');
+        code.required = true;
+        code.value = '';
+        code.focus();
+        if (res.ok) return idle();
+      }
       if (!res.ok || !data.success) throw new Error(data.error || 'Login gagal');
       location.replace('/');
     } catch (err: any) {
-      password.value = '';
+      if (codeField.classList.contains('hidden')) password.value = '';
       errorBox.textContent = err.message;
       errorBox.classList.remove('hidden');
       errorBox.classList.add('flex');
-      submit.disabled = false;
-      document.getElementById('app-login-spinner')!.classList.add('hidden');
-      document.getElementById('app-login-text')!.textContent = 'Masuk';
+      idle();
     }
   });
 </script>

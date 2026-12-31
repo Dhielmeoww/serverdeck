@@ -20,7 +20,7 @@ A web app for managing Linux and Windows servers over SSH: files, terminal, pipe
 | **Languages** | English, Indonesian, Japanese, Simplified Chinese, and Korean. Follows the browser language until you choose one |
 | **Themes** | System, light, sand, dark, midnight, and black. Saved per browser |
 
-Each browser tab connects to one server.
+Saved servers are listed in the **Infrastructure** column on the left. Click one to switch; servers you already opened stay connected, so there is no second login. SSH sessions belong to your web login and all close when you log out of the app or after an hour of inactivity.
 
 ## Installation
 
@@ -66,7 +66,9 @@ docker compose pull && docker compose up -d
 | `SECURITY_ENABLELOGIN` | `true` | Require a web login before the SSH login |
 | `SECURITY_USERNAME` | `admin` | Web login username |
 | `SECURITY_PASSWORD` | *(empty)* | Web login password. While empty, access is denied |
-| `SECURITY_SECRET` | *(random)* | Encryption key. Do not change it later: saved passwords become unreadable |
+| `SECURITY_SECRET` | *(random)* | Encryption key. To change it later, see [Security](#security) |
+| `TRUST_PROXY` | *(empty)* | `true` behind a reverse proxy, or the number of proxies |
+| `SECURITY_SECRET_OLD` | *(empty)* | Previous encryption key, only while changing it |
 | `SECURITY_SESSION_HOURS` | `12` | Web login lifetime |
 
 ## Data storage
@@ -83,6 +85,29 @@ docker compose pull && docker compose up -d
 - Nothing is sent to third parties, except alerts to the Telegram or Discord channels you add and the results returned to MCP clients you connect.
 
 To back up, copy the `serverdeck-data` folder and keep your `SECURITY_SECRET`.
+
+## Security
+
+- **Security page:** every login, failed attempt, SSH login, and vulnerability scan, with IP, country, and network. Set the lockout policy and Telegram/Discord alerts there (database mode). Locations come from an offline database; no IP is sent to a third party.
+- **Behind a reverse proxy,** set `TRUST_PROXY=true` so the real visitor IP is logged, and make sure the proxy sends it. For Nginx:
+  ```nginx
+  proxy_set_header Host              $host;
+  proxy_set_header X-Forwarded-Proto $scheme;
+  proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+  ```
+  With two proxies, such as Cloudflare and Nginx, use `TRUST_PROXY=2`. Leave it empty when there is no proxy.
+- **Two-step verification:** turn it on under **Security → Login access** (database mode). Save the recovery codes. If you lose both, reset it on the server:
+  ```bash
+  docker exec serverdeck sqlite3 /data/serverdeck.db "DELETE FROM settings WHERE key='totp'"
+  ```
+- **SSH host keys:** the first login to a server shows its fingerprint. Compare it with the output of this command on the server:
+  ```bash
+  for f in /etc/ssh/ssh_host_*_key.pub; do ssh-keygen -lf "$f"; done
+  ```
+  If the key changes later, ServerDeck stops before sending the password.
+- **Example passwords** such as `change-this-password` are refused.
+- **Use HTTPS.** Behind a reverse proxy on the same server, publish the port as `127.0.0.1:3000:3000` so it cannot be opened directly. For private use, a VPN such as Tailscale or WireGuard is safer still.
+- **Changing `SECURITY_SECRET`:** back up `serverdeck-data`, move the current value to `SECURITY_SECRET_OLD`, set a new `SECURITY_SECRET`, and run `docker compose up -d`. Saved data is re-encrypted at the next start. Then remove `SECURITY_SECRET_OLD`.
 
 ## Monitoring
 

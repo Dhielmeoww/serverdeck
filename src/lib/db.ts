@@ -10,7 +10,7 @@ import { mkdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { dataDir, storageMode } from './config';
-import { decrypt, encrypt } from './crypto';
+import { decrypt, encrypt, hasOldKeys, reencrypt } from './crypto';
 
 let db: DatabaseSync | null = null;
 
@@ -111,6 +111,36 @@ const MIGRATIONS: string[] = [
      detail          TEXT NOT NULL DEFAULT '',
      error           TEXT
    );`,
+
+  // 4: kunci host SSH yang dikenal, login web yang dicabut, dan pengaturan keamanan.
+  `CREATE TABLE host_keys (
+     address         TEXT PRIMARY KEY,
+     fingerprint     TEXT NOT NULL,
+     created_at      INTEGER NOT NULL
+   );
+
+   CREATE TABLE revoked_logins (
+     id              TEXT PRIMARY KEY,
+     expires_at      INTEGER NOT NULL
+   );
+
+   CREATE TABLE settings (
+     key             TEXT PRIMARY KEY,
+     value           TEXT NOT NULL
+   );`,
+  // 5: log keamanan
+  `CREATE TABLE security_events (
+     id              INTEGER PRIMARY KEY AUTOINCREMENT,
+     kind            TEXT NOT NULL,
+     ip              TEXT NOT NULL,
+     username        TEXT NOT NULL DEFAULT '',
+     detail          TEXT NOT NULL DEFAULT '',
+     agent           TEXT NOT NULL DEFAULT '',
+     first_at        INTEGER NOT NULL,
+     last_at         INTEGER NOT NULL,
+     count           INTEGER NOT NULL DEFAULT 1
+   );
+   CREATE INDEX idx_security_events_time ON security_events (last_at DESC);`,
 ];
 
 export function getDb(): DatabaseSync {
@@ -136,7 +166,41 @@ export function getDb(): DatabaseSync {
       throw err;
     }
   }
+  rotateKeys(db);
   return db;
+}
+
+/** Setelah SECURITY_SECRET diganti: enkripsi ulang data yang masih memakai kunci lama. */
+function rotateKeys(d: DatabaseSync) {
+  if (!hasOldKeys()) return;
+  const columns = [['connections', 'secret_enc'], ['connections', 'passphrase_enc'], ['pipelines', 'variables_enc'], ['monitor_channels', 'config_enc'], ['settings', 'value']];
+  let changed = 0;
+  d.exec('BEGIN');
+  try {
+    for (const [table, column] of columns) {
+      const rows = d.prepare(`SELECT rowid AS id, ${column} AS value FROM ${table} WHERE ${column} LIKE 'v1:%'`).all() as { id: number; value: string }[];
+      for (const row of rows) {
+        const next = reencrypt(row.value);
+        if (next) changed += Number(d.prepare(`UPDATE ${table} SET ${column} = ? WHERE rowid = ?`).run(next, row.id).changes);
+      }
+    }
+    d.exec('COMMIT');
+  } catch (err) {
+    d.exec('ROLLBACK');
+    throw err;
+  }
+  if (changed) console.log(`[db] ${changed} data dienkripsi ulang dengan SECURITY_SECRET yang baru.`);
+}
+
+// ---------- Pengaturan ----------
+
+export function getSetting(key: string): string | null {
+  return (getDb().prepare('SELECT value FROM settings WHERE key = ?').get(key) as { value: string } | undefined)?.value ?? null;
+}
+
+export function setSetting(key: string, value: string | null) {
+  if (value === null) getDb().prepare('DELETE FROM settings WHERE key = ?').run(key);
+  else getDb().prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').run(key, value);
 }
 
 export const newId = () => randomBytes(12).toString('hex');
