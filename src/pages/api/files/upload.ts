@@ -29,6 +29,7 @@ export const POST: APIRoute = async (context) => {
     const cleanDir = targetDir.replace(/\\/g, '/');
     const remoteFilePath = cleanDir === '/' ? `/${filename}` : `${cleanDir}/${filename}`.replace(/\/+/g, '/');
 
+    context.locals.auditDetail = remoteFilePath;
     const arrayBuffer = await file.arrayBuffer();
     const buffer = Buffer.from(arrayBuffer);
 

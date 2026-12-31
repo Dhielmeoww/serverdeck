@@ -1,3 +1,6 @@
+import type { APIContext } from 'astro';
+import { atLeast, need } from '../../lib/access';
+import { mayUseServer } from '../../lib/users';
 import { dbRoute, readBody } from '../../lib/db-api';
 import { listConnections } from '../../lib/db';
 import { checkNow, dismissIncident, syncMonitor, targetStatus, testChannel } from '../../lib/monitor/engine';
@@ -7,6 +10,7 @@ import * as store from '../../lib/monitor/store';
 
 export const prerender = false;
 
+const allowed = (context: APIContext, id: string) => mayUseServer(context.locals.account, id);
 const bad = (message: string, status = 400) => Object.assign(new Error(message), { status });
 
 /**
@@ -17,15 +21,15 @@ export const GET = dbRoute((context) => {
   const id = context.url.searchParams.get('target');
   if (id) {
     const target = store.getTarget(id);
-    if (!target) throw bad('Server ini tidak dipantau.', 404);
+    if (!target || !allowed(context, id)) throw bad('Server ini tidak dipantau.', 404);
     const hours = Math.min(168, Math.max(1, Number(context.url.searchParams.get('hours')) || 24));
     return { history: store.history(id, hours), incidents: store.listIncidents(id) };
   }
-  const targets = store.listTargets();
+  const targets = store.listTargets().filter((t) => allowed(context, t.id));
   return {
     targets: targets.map(({ baseline: _baseline, ...t }) => ({ ...t, status: targetStatus(t.id), open: store.openIncidents(t.id).length })),
-    connections: listConnections().map((c) => ({ id: c.id, name: c.name, host: c.host, username: c.username, hasSecret: c.hasSecret })),
-    channels: store.listChannels(),
+    connections: listConnections().filter((c) => allowed(context, c.id)).map((c) => ({ id: c.id, name: c.name, host: c.host, username: c.username, hasSecret: c.hasSecret })),
+    channels: atLeast(context, 'admin') ? store.listChannels() : [],
     defaults: DEFAULT_CONFIG,
   };
 });
@@ -42,6 +46,9 @@ export const GET = dbRoute((context) => {
 export const POST = dbRoute(async (context) => {
   const body = await readBody(context);
   const id = String(body.id ?? '');
+  // Operator boleh memeriksa ulang dan menutup insiden di servernya; sisanya pengaturan bersama.
+  if (!['check', 'dismiss'].includes(body.action)) need(context, 'admin');
+  else if (!allowed(context, id)) throw bad('Server ini tidak dipantau.', 404);
 
   switch (body.action) {
     case 'save-target': {

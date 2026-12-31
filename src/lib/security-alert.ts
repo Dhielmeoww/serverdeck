@@ -47,14 +47,16 @@ const who = (context: Request) => {
   return [`IP: ${ip} (${place(ip)})`, `Browser: ${(context.request.headers.get('user-agent') ?? 'tidak diketahui').slice(0, 140)}`];
 };
 
-export function alertNewDevice(context: Request) {
-  if (storageMode() === 'database' && loginPolicy().alertDevice) push('Login dari perangkat baru', 'Bila ini bukan kamu, segera ganti SECURITY_PASSWORD.', who(context), false);
+export function alertNewDevice(context: Request, username: string) {
+  if (storageMode() === 'database' && loginPolicy().alertDevice) push('Login dari perangkat baru', 'Bila ini bukan kamu, segera ganti passwordnya.', [`Akun: ${username}`, ...who(context)], false);
 }
 
 const CHANGES = {
   twofa_off: 'Verifikasi dua langkah dimatikan.',
   alerts_off: 'Alert keamanan dimatikan.',
   token_created: 'Token MCP baru dibuat.',
+  admin_added: 'Akun admin baru ditambahkan.',
+  twofa_reset: 'Verifikasi dua langkah sebuah akun direset.',
 };
 
 /** Perubahan yang biasa dilakukan penyusup untuk bertahan. Selalu dikirim. */

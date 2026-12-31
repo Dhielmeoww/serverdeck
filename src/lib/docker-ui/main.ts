@@ -2,7 +2,7 @@
  * View Docker: daftar container/image/volume, aksi, dan halaman detail
  * (ringkasan, logs, stats, console, inspect).
  */
-import { api, confirmAction, currentHost, escapeHtml, formatBytes, ICON, onView, spinner, svg, toast } from '../client';
+import { api, canOperate, confirmAction, currentHost, escapeHtml, formatBytes, ICON, onView, spinner, svg, toast } from '../client';
 import {
   $, closeDialog, download, openDialog, portLinks, shortId, stateBadge, stripAnsi,
   type ContainerRow, type ImageRow, type VolumeRow,
@@ -146,7 +146,7 @@ const tableShell = (head: string, rows: string, empty: string) => `
   </div>`;
 
 const iconBtn = (action: string, icon: string, title: string, extra = '') =>
-  `<button type="button" data-act="${action}" title="${title}" aria-label="${title}" class="icon-btn ${extra}">${svg(icon)}</button>`;
+  `<button type="button" ${action === 'open-volume' ? '' : 'data-min="operator" '}data-act="${action}" title="${title}" aria-label="${title}" class="icon-btn ${extra}">${svg(icon)}</button>`;
 
 function renderTable() {
   const q = $<HTMLInputElement>('dk-search').value.trim().toLowerCase();
@@ -478,7 +478,7 @@ $('dk-recreate-form').addEventListener('submit', async (e) => {
 
 // ---------- Detail ----------
 
-async function openDetail(id: string, initialTab: DetailTab = 'overview') {
+async function openDetail(id: string, initialTab: DetailTab = canOperate() ? 'overview' : 'logs') {
   cleanupDetail();
   detailId = id;
   detail = null;
@@ -509,13 +509,15 @@ async function loadDetail() {
     (inspect.State?.Health?.Status ? ` <span class="badge ${inspect.State.Health.Status === 'healthy' ? 'badge-green' : inspect.State.Health.Status === 'unhealthy' ? 'badge-red' : 'badge-amber'}">${escapeHtml(inspect.State.Health.Status)}</span>` : '') +
     (labels['com.docker.compose.project'] ? ` <span class="badge badge-violet">${escapeHtml(labels['com.docker.compose.project'])}</span>` : '');
   $('dk-detail-sub').textContent = `${inspect.Config?.Image} · ${shortId(inspect.Id)}`;
+  // Peran "hanya lihat" hanya mendapat nama dan status dari server.
+  if (!canOperate()) return;
   renderDetailActions();
   renderOverview();
   $('dk-inspect-output').innerHTML = highlightJson(JSON.stringify(inspect, null, 2));
 }
 
 function renderDetailActions() {
-  if (!detail) return;
+  if (!detail || !canOperate()) return;
   const id = detail.Id;
   const state = detail.State?.Status;
   const running = state === 'running';

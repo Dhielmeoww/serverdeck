@@ -1,3 +1,4 @@
+import { OWNER } from '../../lib/users';
 import { loginEnabled } from '../../lib/app-auth';
 import { dbRoute, readBody } from '../../lib/db-api';
 import { listConnections } from '../../lib/db';
@@ -25,7 +26,7 @@ export const POST = dbRoute(async (context) => {
   guard();
   const input = await readBody(context);
   if (input.action === 'create') {
-    const token = createToken(input);
+    const token = createToken(input, context.locals.account?.id ?? OWNER);
     const name = String(input.name ?? '').trim();
     record(context, 'token_created', { username: context.locals.appUser, detail: name });
     alertChange(context, 'token_created');

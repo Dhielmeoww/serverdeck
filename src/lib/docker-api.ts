@@ -18,7 +18,7 @@ export function dockerRoute(handler: (sessionId: string, context: APIContext) =>
       return result instanceof Response ? result : json({ success: true, ...(result as object) });
     } catch (error: any) {
       if (error instanceof DockerError) return json({ error: error.message, code: error.code }, error.status);
-      return json({ error: error?.message || 'Docker request gagal' }, 500);
+      return json({ error: error?.message || 'Docker request gagal' }, error?.status ?? 500);
     }
   };
 }

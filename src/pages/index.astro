@@ -9,6 +9,8 @@ import DataView from '../components/DataView.astro';
 import MonitorView from '../components/MonitorView.astro';
 import McpView from '../components/McpView.astro';
 import ServerRail from '../components/ServerRail.astro';
+import UsersView from '../components/UsersView.astro';
+import { atLeast, roleOf } from '../lib/access';
 import SecurityView from '../components/SecurityView.astro';
 import LakehouseView from '../components/LakehouseView.astro';
 import LanguagePicker from '../components/LanguagePicker.astro';
@@ -42,17 +44,26 @@ const bookmarks = [
   { path: '/tmp', label: 'Temporary', icon: 'box' },
 ] as const;
 
+// Hanya menu dan halaman yang boleh dipakai peran ini yang dikirim ke browser.
+const role = roleOf(Astro);
+const isAdmin = atLeast(Astro, 'admin');
+const canOperate = atLeast(Astro, 'operator');
 const views = [
   { id: 'files', label: 'File Manager', icon: 'folder' },
-  { id: 'pipelines', label: 'Pipelines', icon: 'workflow' },
+  ...(canOperate ? [{ id: 'pipelines', label: 'Pipelines', icon: 'workflow' }] as const : []),
   { id: 'docker', label: 'Docker', icon: 'container' },
   { id: 'monitor', label: 'Monitoring', icon: 'activity' },
-  { id: 'lakehouse', label: 'Data Lakehouse', icon: 'layers' },
-  { id: 'hermes', label: 'Hermes Agent', icon: 'bot' },
-  { id: 'mcp', label: 'Akses MCP', icon: 'lock' },
+  ...(canOperate ? [
+    { id: 'lakehouse', label: 'Data Lakehouse', icon: 'layers' },
+    { id: 'hermes', label: 'Hermes Agent', icon: 'bot' },
+  ] as const : []),
+  ...(isAdmin ? [
+    { id: 'mcp', label: 'Akses MCP', icon: 'lock' },
+    { id: 'users', label: 'Pengguna', icon: 'users' },
+  ] as const : []),
   { id: 'security', label: 'Keamanan', icon: 'shield' },
   { id: 'storage', label: 'Storage', icon: 'hardDrive' },
-  { id: 'data', label: 'Data', icon: 'database' },
+  ...(isAdmin ? [{ id: 'data', label: 'Data', icon: 'database' }] as const : []),
 ] as const;
 
 const quickCommands = [
@@ -76,6 +87,7 @@ const permRows = [
     data-initial-home={initialSystem?.homeDir || '/'}
     data-platform={initialSystem?.platform || 'unix'}
     data-shell={initialSystem?.shell || 'sh'}
+    data-role={role}
     data-storage={dbMode ? 'database' : 'browser'}
     data-can-store-secrets={canStoreSecrets ? 'true' : 'false'}
   >
@@ -87,22 +99,24 @@ const permRows = [
 
     <!-- ============ SIGN IN ============ -->
     <div id="unauth-view" class="hidden">
-      <LoginShell title="Hubungkan server" subtitle="Masukkan login SSH server yang ingin dikelola.">
+      <LoginShell title="Hubungkan server" subtitle={isAdmin ? 'Masukkan login SSH server yang ingin dikelola.' : 'Pilih server yang ingin dibuka.'}>
         <button type="button" id="btn-back-to-app" class="mb-4 hidden text-[13px] font-medium text-brand-700 hover:underline">Kembali ke server yang terbuka</button>
         <form id="login-form" class="space-y-4">
           <div id="login-error-msg" class="hidden gap-2.5 rounded-lg border border-red-100 bg-red-50 px-3 py-2.5 text-[13px] text-red-700"></div>
 
           <div id="saved-presets-container" class="hidden">
-            <label for="saved-presets-select" class="field-label">Koneksi tersimpan</label>
-            <select id="saved-presets-select" class="field-input">
+            <label for="saved-presets-select" class="field-label">{isAdmin ? 'Koneksi tersimpan' : 'Server'}</label>
+            <select id="saved-presets-select" class="field-input" required={!isAdmin}>
               <option value="">Pilih koneksi tersimpan…</option>
             </select>
           </div>
 
-          <div class="grid grid-cols-3 gap-3">
+          {!isAdmin && <p id="no-servers" class="hidden rounded-lg bg-slate-100 px-3 py-2.5 text-[13px] text-slate-600">Belum ada server untuk akunmu. Minta admin memberi akses.</p>}
+
+          <div data-min="admin" class="grid grid-cols-3 gap-3">
             <div class="col-span-2">
               <label for="input-host" class="field-label">Host / IP</label>
-              <input type="text" id="input-host" required autocomplete="off" placeholder="192.168.1.50" class="field-input font-mono" />
+              <input type="text" id="input-host" required={isAdmin} autocomplete="off" placeholder="192.168.1.50" class="field-input font-mono" />
             </div>
             <div>
               <label for="input-port" class="field-label">Port</label>
@@ -110,9 +124,9 @@ const permRows = [
             </div>
           </div>
 
-          <div>
+          <div data-min="admin" >
             <label for="input-username" class="field-label">Username</label>
-            <input type="text" id="input-username" required value="root" autocomplete="username" placeholder="root" class="field-input font-mono" />
+            <input type="text" id="input-username" required={isAdmin} value="root" autocomplete="username" placeholder="root" class="field-input font-mono" />
           </div>
 
           <div>
@@ -148,7 +162,7 @@ const permRows = [
             </div>
           </div>
 
-          <label class="flex items-start gap-2 text-[12.5px] text-slate-500">
+          <label data-min="admin" class="flex items-start gap-2 text-[12.5px] text-slate-500">
             <input type="checkbox" id="checkbox-save-preset" class="mt-0.5 size-4 rounded accent-brand-600" checked />
             <span>
               {canStoreSecrets
@@ -259,7 +273,7 @@ const permRows = [
             <span id="header-user-host">{userHost}</span>
           </span>
 
-          <button type="button" id="btn-toggle-terminal" class="btn-secondary" aria-label="Buka atau tutup terminal">
+          <button type="button" id="btn-toggle-terminal" data-min="operator" class="btn-secondary" aria-label="Buka atau tutup terminal">
             <Icon name="terminal" size={16} />
             <span class="hidden sm:inline">Terminal</span>
           </button>
@@ -285,16 +299,16 @@ const permRows = [
                 <button type="button" id="btn-refresh" class="icon-btn size-9 border border-slate-200" title="Muat ulang" aria-label="Muat ulang">
                   <Icon name="refresh" size={16} class="refresh-icon" />
                 </button>
-                <label class="btn-secondary cursor-pointer">
+                <label data-min="operator" class="btn-secondary cursor-pointer">
                   <Icon name="upload" size={16} />
                   Upload
                   <input type="file" id="file-upload-input" class="hidden" multiple />
                 </label>
-                <button type="button" id="btn-new-folder" class="btn-secondary">
+                <button type="button" id="btn-new-folder" data-min="operator" class="btn-secondary">
                   <Icon name="folderPlus" size={16} />
                   Folder
                 </button>
-                <button type="button" id="btn-new-file" class="btn-primary">
+                <button type="button" id="btn-new-file" data-min="operator" class="btn-primary">
                   <Icon name="plus" size={16} stroke={2.2} />
                   File baru
                 </button>
@@ -346,15 +360,16 @@ const permRows = [
             </div>
             </section>
 
-            <PipelinesView />
+            {canOperate && <PipelinesView />}
             <DockerView />
             <MonitorView />
-            <LakehouseView />
-            <McpView />
+            {canOperate && <LakehouseView />}
+            {isAdmin && <McpView />}
+            {isAdmin && <UsersView />}
             <SecurityView />
-            <HermesView />
+            {canOperate && <HermesView />}
             <StorageView />
-            <DataView />
+            {isAdmin && <DataView />}
           </div>
         </main>
       </div>
@@ -579,6 +594,7 @@ const permRows = [
     clear() { try { sessionStorage.removeItem(SSH_SESSION_KEY); } catch {} },
   };
 
+  const CAN_OPERATE = $('app-container').dataset.role !== 'viewer';
   const OPEN_SERVERS = 'serverdeck.sshSessions';
   let activeServer = null;
   // Halaman ini sudah pernah terhubung: server berikutnya dibuka dengan memuat ulang.
@@ -676,7 +692,9 @@ const permRows = [
   }
 
   // ---------- Navigasi view (File Manager / Pipelines / Storage) ----------
-  const VIEW_TITLES = { files: 'File Manager', pipelines: 'Pipelines', docker: 'Docker', monitor: 'Monitoring', lakehouse: 'Data Lakehouse', mcp: 'Akses MCP', security: 'Keamanan', hermes: 'Hermes Agent', storage: 'Storage', data: 'Data' };
+  const ALL_TITLES = { files: 'File Manager', pipelines: 'Pipelines', docker: 'Docker', monitor: 'Monitoring', lakehouse: 'Data Lakehouse', mcp: 'Akses MCP', security: 'Keamanan', users: 'Pengguna', hermes: 'Hermes Agent', storage: 'Storage', data: 'Data' };
+  // Halaman yang tidak boleh dipakai peran ini tidak ada di dokumen.
+  const VIEW_TITLES = Object.fromEntries(Object.entries(ALL_TITLES).filter(([id]) => document.querySelector(`[data-view-panel="${id}"]`)));
   let currentView = 'files';
 
   function viewFromHash() {
@@ -779,6 +797,7 @@ const permRows = [
       select.appendChild(opt);
     });
     $('saved-presets-container').classList.toggle('hidden', items.length === 0);
+    $('no-servers')?.classList.toggle('hidden', items.length > 0);
   }
 
   async function loadSavedPresets() {
@@ -1039,7 +1058,7 @@ const permRows = [
           <span class="rail-tile" translate="no">${switching === address ? '<span class="size-4 animate-spin rounded-full border-2 border-current border-t-transparent"></span>' : escapeHtml(serverInitials(s))}${isActive || looksOpen(open[address]) ? '<span class="rail-dot"></span>' : ''}</span>
           <span class="rail-text" translate="no"><span class="rail-name">${escapeHtml(serverLabel(s))}</span><span class="rail-sub">${escapeHtml(s.name ? address.replace(/:22$/, '') : s.username)}</span></span>
         </button>
-        ${s.id ? `<button type="button" class="rail-edit" data-rename-server="${i}" title="Ubah nama" aria-label="Ubah nama"><svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>` : ''}
+        ${s.id ? `<button type="button" class="rail-edit" data-min="admin" data-rename-server="${i}" title="Ubah nama" aria-label="Ubah nama"><svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>` : ''}
       </div>`;
     }).join('');
   }
@@ -1279,7 +1298,7 @@ const permRows = [
 
   function actionButton(action, title, icon, danger = false) {
     const hover = danger ? 'hover:bg-red-50 hover:text-red-600' : '';
-    return `<button type="button" data-action="${action}" title="${title}" aria-label="${title}" class="icon-btn ${hover}">${svg(icon)}</button>`;
+    return `<button type="button" data-min="operator" data-action="${action}" title="${title}" aria-label="${title}" class="icon-btn ${hover}">${svg(icon)}</button>`;
   }
 
   function renderFileList() {
@@ -1331,7 +1350,7 @@ const permRows = [
         <td class="px-4 py-1.5">
           <div class="flex items-center justify-end gap-0.5 transition lg:opacity-0 lg:group-hover:opacity-100 lg:focus-within:opacity-100">
             ${item.isDirectory ? '' : actionButton('edit', 'Edit', ROW_ICONS.edit)}
-            ${item.isDirectory ? '' : `<a href="${withSession(`/api/files/download?path=${encodeURIComponent(item.path)}`)}" download title="Download" aria-label="Download" class="icon-btn">${svg(ROW_ICONS.download)}</a>`}
+            ${item.isDirectory ? '' : `<a href="${withSession(`/api/files/download?path=${encodeURIComponent(item.path)}`)}" data-min="operator" download title="Download" aria-label="Download" class="icon-btn">${svg(ROW_ICONS.download)}</a>`}
             ${actionButton('rename', 'Ubah nama', ROW_ICONS.rename)}
             ${actionButton('chmod', 'Izin akses', ROW_ICONS.lock)}
             ${actionButton('delete', 'Hapus', ROW_ICONS.trash, true)}
@@ -1340,7 +1359,10 @@ const permRows = [
       `;
 
       const handlers = {
-        open: () => (item.isDirectory ? loadDirectory(item.path) : openFileInEditor(item.path, item.name)),
+        open: () => {
+          if (item.isDirectory) loadDirectory(item.path);
+          else if (CAN_OPERATE) openFileInEditor(item.path, item.name);
+        },
         edit: () => openFileInEditor(item.path, item.name),
         rename: () => openRenameModal(item),
         chmod: () => openChmodModal(item),

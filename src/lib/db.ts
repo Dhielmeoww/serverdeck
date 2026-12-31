@@ -141,6 +141,40 @@ const MIGRATIONS: string[] = [
      count           INTEGER NOT NULL DEFAULT 1
    );
    CREATE INDEX idx_security_events_time ON security_events (last_at DESC);`,
+  // 6: banyak akun, izin per server, log aktivitas
+  `CREATE TABLE users (
+     id              TEXT PRIMARY KEY,
+     username        TEXT NOT NULL COLLATE NOCASE UNIQUE,
+     password_hash   TEXT NOT NULL,
+     role            TEXT NOT NULL CHECK (role IN ('viewer', 'operator', 'admin')),
+     all_servers     INTEGER NOT NULL DEFAULT 0,
+     disabled        INTEGER NOT NULL DEFAULT 0,
+     must_change     INTEGER NOT NULL DEFAULT 1,
+     password_at     INTEGER NOT NULL,
+     created_at      INTEGER NOT NULL,
+     last_login_at   INTEGER
+   );
+
+   CREATE TABLE user_servers (
+     user_id         TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     connection_id   TEXT NOT NULL REFERENCES connections(id) ON DELETE CASCADE,
+     PRIMARY KEY (user_id, connection_id)
+   );
+
+   CREATE TABLE activity_log (
+     id              INTEGER PRIMARY KEY AUTOINCREMENT,
+     at              INTEGER NOT NULL,
+     username        TEXT NOT NULL,
+     ip              TEXT NOT NULL,
+     server          TEXT NOT NULL,
+     action          TEXT NOT NULL,
+     detail          TEXT NOT NULL,
+     ok              INTEGER NOT NULL
+   );
+   CREATE INDEX idx_activity_log_time ON activity_log (at);
+
+   ALTER TABLE pipelines ADD COLUMN owner TEXT NOT NULL DEFAULT 'owner';
+   ALTER TABLE mcp_tokens ADD COLUMN created_by TEXT NOT NULL DEFAULT 'owner';`,
 ];
 
 export function getDb(): DatabaseSync {
@@ -328,18 +362,21 @@ function rowToPipeline(r: any): StoredPipeline {
   };
 }
 
-export function listPipelines(): StoredPipeline[] {
-  return (getDb().prepare('SELECT * FROM pipelines ORDER BY updated_at DESC').all() as any[]).map(rowToPipeline);
+/** Variabel pipeline bisa berisi rahasia: selain admin hanya melihat miliknya sendiri (`owner`). */
+export function listPipelines(owner?: string): StoredPipeline[] {
+  return (getDb().prepare(`SELECT * FROM pipelines ${owner ? 'WHERE owner = ?' : ''} ORDER BY updated_at DESC`).all(...(owner ? [owner] : [])) as any[]).map(rowToPipeline);
 }
 
 const MAX_RUNS = 10;
 
-export function upsertPipeline(p: StoredPipeline) {
+export const pipelineOwner = (id: string) => (getDb().prepare('SELECT owner FROM pipelines WHERE id = ?').get(id) as { owner: string } | undefined)?.owner ?? null;
+
+export function upsertPipeline(p: StoredPipeline, owner: string) {
   const vars = Array.isArray(p.variables) ? p.variables : [];
   const runs = Array.isArray(p.runs) ? p.runs.slice(0, MAX_RUNS) : [];
   getDb()
-    .prepare(`INSERT INTO pipelines (id, name, description, steps, variables_enc, runs, created_at, updated_at)
-              VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    .prepare(`INSERT INTO pipelines (id, name, description, steps, variables_enc, runs, created_at, updated_at, owner)
+              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
               ON CONFLICT(id) DO UPDATE SET name = excluded.name, description = excluded.description, steps = excluded.steps,
                 variables_enc = excluded.variables_enc, runs = excluded.runs, updated_at = excluded.updated_at`)
     .run(
@@ -351,6 +388,7 @@ export function upsertPipeline(p: StoredPipeline) {
       JSON.stringify(runs),
       Number(p.createdAt) || Date.now(),
       Number(p.updatedAt) || Date.now(),
+      owner,
     );
 }
 

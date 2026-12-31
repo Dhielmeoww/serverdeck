@@ -12,7 +12,7 @@ const ready = storageMode() === 'database';
       <p class="mt-0.5 text-[13px] text-slate-500">Siapa yang masuk, siapa yang mencoba, dan dari mana.</p>
     </div>
     {ready && (
-      <div class="flex items-center gap-2">
+      <div data-min="admin" class="flex items-center gap-2">
         <select id="sec-days" class="field-input w-auto" aria-label="Rentang waktu">
           <option value="1">24 jam terakhir</option>
           <option value="7" selected>7 hari terakhir</option>
@@ -37,9 +37,9 @@ volumes:
 
   {ready && (
     <div>
-      <div id="sec-kpis" class="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4"></div>
+      <div id="sec-kpis" data-min="admin" class="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4"></div>
 
-      <div class="mb-5 grid gap-5 lg:grid-cols-2">
+      <div data-min="admin" class="mb-5 grid gap-5 lg:grid-cols-2">
         <div class="card min-w-0 overflow-hidden">
           <p class="border-b border-slate-100 px-4 py-3 text-[14px] font-semibold text-slate-900">Alamat yang mencoba masuk</p>
           <div id="sec-attackers"></div>
@@ -50,7 +50,7 @@ volumes:
         </div>
       </div>
 
-      <div class="mb-5 card overflow-hidden">
+      <div data-min="admin" class="mb-5 card overflow-hidden">
         <div class="flex items-center justify-between gap-3 border-b border-slate-100 px-4 py-2.5">
           <p class="text-[14px] font-semibold text-slate-900">Log</p>
           <select id="sec-filter" class="field-input w-auto" aria-label="Jenis kejadian">
@@ -66,7 +66,7 @@ volumes:
       </div>
 
       <div id="sec-login" class="grid hidden gap-5 lg:grid-cols-2">
-        <form id="sec-policy" class="card min-w-0 p-5">
+        <form id="sec-policy" data-min="admin" class="card min-w-0 p-5">
           <p class="text-[14px] font-semibold text-slate-900">Kebijakan login</p>
           <div class="mt-3 grid gap-4 sm:grid-cols-2">
             <label class="block"><span class="field-label">Kunci setelah gagal</span>
@@ -93,8 +93,9 @@ volumes:
         <div id="sec-access" class="card min-w-0 p-5">
           <p class="text-[14px] font-semibold text-slate-900">Akses login</p>
           <div id="sec-2fa" class="mt-3"></div>
+          <div id="sec-password" class="mt-5 border-t border-slate-100 pt-4"></div>
           <div class="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
-            <p class="text-[13px] text-slate-600">Keluarkan semua browser yang sedang login, termasuk yang ini.</p>
+            <p class="text-[13px] text-slate-600">Keluarkan semua browser yang login dengan akun ini, termasuk yang ini.</p>
             <button type="button" id="sec-logout-all" class="btn-secondary">Keluar dari semua perangkat</button>
           </div>
         </div>
@@ -104,11 +105,11 @@ volumes:
 </section>
 
 <script>
-  import { api, confirmAction, escapeHtml, formatRelative, ICON, onView, svg, toast } from '../lib/client';
+  import { api, confirmAction, escapeHtml, formatRelative, ICON, isAdmin, onView, svg, toast } from '../lib/client';
 
   interface Place { country: string | null; network: string | null; local: boolean }
   interface State {
-    loginEnabled: boolean; twoFactor: boolean; recoveryLeft: number; exampleSecret: boolean; shortPassword: boolean; https: boolean; channels: number;
+    loginEnabled: boolean; isOwner: boolean; twoFactor: boolean; recoveryLeft: number; exampleSecret: boolean; shortPassword: boolean; https: boolean; channels: number;
     policy: { maxAttempts: number; lockMinutes: number; alertAttack: boolean; alertDevice: boolean };
     ip: Place & { address: string; hidden: boolean };
   }
@@ -131,6 +132,7 @@ volumes:
     mcp_denied: ['Token MCP ditolak', 'amber'], probe: ['Pemindaian celah', 'amber'],
     twofa_on: ['Verifikasi dua langkah diaktifkan', 'green'], twofa_off: ['Verifikasi dua langkah dimatikan', 'amber'],
     logout_all: ['Semua perangkat dikeluarkan', 'slate'], policy_changed: ['Kebijakan login diubah', 'slate'], token_created: ['Token MCP dibuat', 'amber'],
+    user_changed: ['Pengguna diubah', 'amber'], password_changed: ['Password diganti', 'slate'],
   };
   const empty = (text: string) => `<p class="px-4 py-10 text-center text-[13px] text-slate-400">${text}</p>`;
   const count = (n: number) => n.toLocaleString(document.documentElement.lang);
@@ -161,6 +163,7 @@ volumes:
   }
 
   async function loadEvents() {
+    if (!isAdmin()) return;
     let d: Events;
     try {
       d = await api<Events>(`/api/security-events?days=${$<HTMLSelectElement>('sec-days').value}&filter=${$<HTMLSelectElement>('sec-filter').value}&limit=${limit}`);
@@ -199,7 +202,7 @@ volumes:
 
   const input = (name: string, label: string, attrs: string) =>
     `<label class="block w-full sm:w-60"><span class="field-label">${label}</span><input name="${name}" required class="field-input" ${attrs} /></label>`;
-  const PASSWORD = input('password', 'Password login web', 'type="password" autocomplete="current-password"');
+  const PASSWORD = input('password', 'Password akunmu', 'type="password" autocomplete="current-password"');
   const CODE = input('code', 'Kode verifikasi', 'type="text" autocomplete="one-time-code" maxlength="20"');
 
   function check(ok: boolean, title: string, help: string) {
@@ -217,6 +220,12 @@ volumes:
       $('sec-checks').innerHTML = empty(escapeHtml(err.message));
       return;
     }
+    $('sec-login').classList.toggle('hidden', !s.loginEnabled);
+    if (isAdmin()) renderSystem(s);
+    renderAccount(s);
+  }
+
+  function renderSystem(s: State) {
     $('sec-checks').innerHTML = check(s.loginEnabled, 'Login web', 'Siapa pun yang bisa membuka alamat ini bisa memakai ServerDeck. Set <code class="font-mono">SECURITY_ENABLELOGIN=true</code>.')
       + (s.loginEnabled ? check(!s.shortPassword, 'Password minimal 12 karakter', 'Pakai password yang lebih panjang di <code class="font-mono">SECURITY_PASSWORD</code>.')
         + check(s.twoFactor, 'Verifikasi dua langkah', 'Password yang bocor saja sudah cukup untuk masuk. Aktifkan di bagian Akses login.') : '')
@@ -225,10 +234,15 @@ volumes:
       + check(!s.ip.hidden, 'IP asli pengunjung', 'Ada reverse proxy di depan ServerDeck, sehingga semua pengunjung tercatat dengan IP proxy. Set <code class="font-mono">TRUST_PROXY=true</code> dan kirim header <code class="font-mono">X-Forwarded-For</code> dari proxy.')
       + check(s.channels > 0, 'Alert Telegram atau Discord', 'Belum ada channel aktif. Tambahkan di halaman Monitoring.')
       + `<div class="px-4 py-2.5 text-[12px] text-slate-500"><span>IP kamu sekarang:</span> <code class="break-all font-mono text-slate-900">${escapeHtml(s.ip.address)}</code> · ${place(s.ip)}</div>`;
-    $('sec-login').classList.toggle('hidden', !s.loginEnabled);
     const form = $<HTMLFormElement>('sec-policy');
     for (const name of ['maxAttempts', 'lockMinutes'] as const) (form.elements.namedItem(name) as HTMLSelectElement).value = String(s.policy[name]);
     for (const name of ['alertAttack', 'alertDevice'] as const) (form.elements.namedItem(name) as HTMLInputElement).checked = s.policy[name];
+  }
+
+  function renderAccount(s: State) {
+    $('sec-password').innerHTML = s.isOwner
+      ? '<p class="text-[13px] text-slate-600">Password akun utama diganti lewat <code class="font-mono">SECURITY_PASSWORD</code> di environment Docker.</p>'
+      : `<form data-security="password" class="flex flex-wrap items-end gap-3">${input('password', 'Password sekarang', 'type="password" autocomplete="current-password"')}${input('newPassword', 'Password baru', 'type="password" autocomplete="new-password" minlength="12" maxlength="200"')}<button class="btn-secondary">Ganti password</button></form>`;
     $('sec-2fa').innerHTML = s.twoFactor
       ? `<p class="flex flex-wrap items-center gap-2 text-[13px] text-slate-600"><span class="badge badge-green">${svg(ICON.check, 'size-3', 2.4)}Aktif</span><span>Verifikasi dua langkah</span><span class="text-slate-400">${Number(s.recoveryLeft)} kode pemulihan tersisa</span></p>
         <form data-security="disable" class="mt-3 flex flex-wrap items-end gap-3">${PASSWORD}${CODE}<button class="btn-secondary">Matikan</button></form>`
@@ -277,6 +291,8 @@ volumes:
             <p class="mt-1 text-[13px] leading-relaxed text-slate-600">Setiap kode hanya berlaku sekali, untuk login bila ponselmu hilang. Kode ini tidak ditampilkan lagi.</p>
             <pre class="mt-3 rounded-lg bg-slate-950 p-3 font-mono text-[12.5px] leading-relaxed text-slate-200">${escapeHtml(res.recovery.join('\n'))}</pre>
             <button type="button" id="sec-2fa-done" class="btn-primary mt-3">Sudah saya simpan</button>`;
+        } else if (action === 'password') {
+          location.reload();
         } else {
           toast('Verifikasi dua langkah dimatikan', 'info');
           loadState();
@@ -292,7 +308,7 @@ volumes:
       const target = e.target as HTMLElement;
       if (target.closest('#sec-2fa-done')) return void loadState();
       if (!target.closest('#sec-logout-all')) return;
-      const ok = await confirmAction({ title: 'Keluar dari semua perangkat?', message: 'Semua browser harus login lagi, termasuk yang ini. Token MCP tetap berlaku.', okText: 'Keluarkan semua' });
+      const ok = await confirmAction({ title: 'Keluar dari semua perangkat?', message: 'Semua browser yang memakai akunmu harus login lagi, termasuk yang ini. Token MCP tetap berlaku.', okText: 'Keluarkan semua' });
       if (!ok) return;
       await api('/api/security', { action: 'logout-all' }).then(() => { location.href = '/login'; }).catch((err) => toast(err.message, 'error'));
     });

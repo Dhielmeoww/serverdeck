@@ -50,6 +50,12 @@ const misconfigured = problem !== null;
           <p class="mt-1.5 text-[12px] leading-relaxed text-slate-500">Dari aplikasi authenticator, atau salah satu kode pemulihan.</p>
         </div>
 
+        <div id="app-new-field" class="hidden">
+          <label for="app-new-password" class="field-label">Password baru</label>
+          <input id="app-new-password" type="password" autocomplete="new-password" minlength="12" maxlength="200" class="field-input h-11 text-sm" />
+          <p class="mt-1.5 text-[12px] leading-relaxed text-slate-500">Password sementaramu harus diganti. Minimal 12 karakter.</p>
+        </div>
+
         <button type="submit" id="app-login-submit" class="btn-primary login-submit w-full text-sm" disabled={misconfigured}>
           <span id="app-login-spinner" class="hidden size-4 animate-spin rounded-full border-2 border-white border-t-transparent"></span>
           <span id="app-login-text">Masuk</span>
@@ -69,6 +75,8 @@ const misconfigured = problem !== null;
   const password = document.getElementById('app-password') as HTMLInputElement;
   const codeField = document.getElementById('app-code-field')!;
   const code = document.getElementById('app-code') as HTMLInputElement;
+
+  const newPassword = document.getElementById('app-new-password') as HTMLInputElement;
 
   const idle = () => {
     submit.disabled = false;
@@ -98,6 +106,7 @@ const misconfigured = problem !== null;
           username: (document.getElementById('app-username') as HTMLInputElement).value,
           password: password.value,
           code: code.value,
+          newPassword: newPassword.value || undefined,
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -106,12 +115,17 @@ const misconfigured = problem !== null;
         code.required = true;
         code.value = '';
         code.focus();
-        if (res.ok) return idle();
       }
+      if (data.needPassword) {
+        document.getElementById('app-new-field')!.classList.remove('hidden');
+        newPassword.required = true;
+        if (!data.needCode) newPassword.focus();
+      }
+      if (res.ok && !data.success) return idle();
       if (!res.ok || !data.success) throw new Error(data.error || 'Login gagal');
       location.replace('/');
     } catch (err: any) {
-      if (codeField.classList.contains('hidden')) password.value = '';
+      if (codeField.classList.contains('hidden') && !newPassword.required) password.value = '';
       errorBox.textContent = err.message;
       errorBox.classList.remove('hidden');
       errorBox.classList.add('flex');

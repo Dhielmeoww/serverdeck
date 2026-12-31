@@ -28,7 +28,7 @@ const toToken = (r: any): McpToken => ({
 
 export const listTokens = () => (getDb().prepare('SELECT * FROM mcp_tokens ORDER BY created_at DESC').all() as any[]).map(toToken);
 
-export function createToken(input: any): string {
+export function createToken(input: any, createdBy: string): string {
   const name = String(input?.name ?? '').trim().slice(0, 60);
   if (!name) throw fail('Nama token wajib diisi.');
   const scope = SCOPES.find((s) => s === input?.scope);
@@ -41,12 +41,15 @@ export function createToken(input: any): string {
 
   const token = `sdmcp_${randomBytes(32).toString('base64url')}`;
   const now = Date.now();
-  getDb().prepare('INSERT INTO mcp_tokens (id, name, token_hash, scope, connections, expires_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
-    .run(newId(), name, hash(token), scope, JSON.stringify(connections), days ? now + days * 86_400_000 : null, now);
+  getDb().prepare('INSERT INTO mcp_tokens (id, name, token_hash, scope, connections, expires_at, created_at, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+    .run(newId(), name, hash(token), scope, JSON.stringify(connections), days ? now + days * 86_400_000 : null, now, createdBy);
   return token;
 }
 
 export const deleteToken = (id: string) => void getDb().prepare('DELETE FROM mcp_tokens WHERE id = ?').run(id);
+
+/** Token tidak boleh hidup lebih lama daripada hak admin pembuatnya. */
+export const deleteTokensOf = (userId: string) => void getDb().prepare('DELETE FROM mcp_tokens WHERE created_by = ?').run(userId);
 
 export function findToken(token: string): McpToken | null {
   if (!token.startsWith('sdmcp_')) return null;

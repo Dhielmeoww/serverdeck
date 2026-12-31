@@ -1,14 +1,17 @@
 import qrcode from 'qrcode-generator';
+import type { APIContext } from 'astro';
+import { atLeast, need, roleOf } from '../../lib/access';
 import {
-  attemptKey, checkCredentials, clearAppCookie, clearFailures, exampleSecret, isSecureRequest, lockedFor, loginEnabled,
-  loginPolicy, loginUser, recordFailure, revokeAllTokens, saveLoginPolicy, shortPassword,
+  attemptKey, clearAppCookie, confirmPassword, createToken, exampleSecret, isSecureRequest, lockedFor, lockMessage, loginEnabled,
+  loginPolicy, recordFailure, revokeLogins, saveLoginPolicy, setAppCookie, shortPassword,
 } from '../../lib/app-auth';
+import { changePassword, OWNER } from '../../lib/users';
 import { clientIp, proxyHidesIp } from '../../lib/client-ip';
 import { dbRoute, readBody } from '../../lib/db-api';
 import { ipInfo } from '../../lib/geoip';
 import { activeChannels } from '../../lib/monitor/store';
 import { alertAttack, alertChange } from '../../lib/security-alert';
-import { record, type EventKind } from '../../lib/security-log';
+import { record } from '../../lib/security-log';
 import { SSHManager } from '../../lib/ssh-session';
 import { totpUri } from '../../lib/totp';
 import { beginSetup, checkSecondFactor, disableTwoFactor, finishSetup, recoveryLeft, twoFactorEnabled } from '../../lib/two-factor';
@@ -25,86 +28,99 @@ function countChannels(): number {
   }
 }
 
-export const GET = dbRoute((context) => ({
-  loginEnabled: loginEnabled(),
-  twoFactor: twoFactorEnabled(),
-  recoveryLeft: twoFactorEnabled() ? recoveryLeft() : 0,
-  exampleSecret: exampleSecret(),
-  shortPassword: shortPassword(),
-  https: isSecureRequest(context),
-  channels: countChannels(),
-  policy: loginPolicy(),
-  ip: { address: clientIp(context), hidden: proxyHidesIp(context), ...ipInfo(clientIp(context)) },
-}));
+const userOf = (context: APIContext) => context.locals.account?.id ?? OWNER;
+
+/** Setiap akun melihat keamanan akunnya sendiri; pemeriksaan sistem hanya untuk admin. */
+export const GET = dbRoute((context) => {
+  const user = userOf(context);
+  const own = { loginEnabled: loginEnabled(), role: roleOf(context), isOwner: user === OWNER, twoFactor: twoFactorEnabled(user), recoveryLeft: twoFactorEnabled(user) ? recoveryLeft(user) : 0 };
+  if (!atLeast(context, 'admin')) return own;
+  return {
+    ...own,
+    exampleSecret: exampleSecret(),
+    shortPassword: shortPassword(),
+    https: isSecureRequest(context),
+    channels: countChannels(),
+    policy: loginPolicy(),
+    ip: { address: clientIp(context), hidden: proxyHidesIp(context), ...ipInfo(clientIp(context)) },
+  };
+});
 
 /**
  *   { action: 'setup', password }          kunci baru dan kode QR, belum aktif
  *   { action: 'enable', code }             aktifkan, kembalikan kode pemulihan
  *   { action: 'disable', password, code }
- *   { action: 'policy', maxAttempts, lockMinutes, alertAttack, alertDevice }
- *   { action: 'logout-all' }               keluarkan semua browser, termasuk yang ini
+ *   { action: 'password', password, newPassword }
+ *   { action: 'logout-all' }               keluarkan semua browser akun ini, termasuk yang ini
+ *   { action: 'policy', maxAttempts, lockMinutes, alertAttack, alertDevice }   khusus admin
  */
 export const POST = dbRoute(async (context) => {
   if (!loginEnabled()) throw fail('Butuh login web (SECURITY_ENABLELOGIN=true).', 403);
   const body = await readBody(context);
-
-  // Cookie curian tidak cukup untuk mengubah 2FA, dan tidak bisa dipakai menebak password.
-  const key = attemptKey(context);
-  const username = context.locals.appUser;
-  const verify = (ok: boolean, message: string, kind: EventKind = 'login_failed') => {
-    if (ok) return;
-    const nowLocked = recordFailure(key);
-    record(context, kind, { username });
-    alertAttack(nowLocked);
-    throw fail(message, 403);
-  };
-  const locked = () => {
+  const account = context.locals.account!;
+  const username = account.username;
+  // Cookie curian tidak cukup untuk mengubah 2FA, dan tidak bisa dipakai menebak kodenya.
+  const checkCode = (ok: () => boolean, message: string) => {
+    const key = attemptKey(context);
     const wait = lockedFor(key);
-    if (wait) throw fail(`Terlalu banyak percobaan gagal. Coba lagi dalam ${Math.ceil(wait / 60)} menit.`, 429);
+    if (wait) throw fail(lockMessage(wait), 429);
+    if (ok()) return;
+    const locked = recordFailure(key);
+    record(context, 'code_failed', { username });
+    alertAttack(locked);
+    throw fail(message, 403);
   };
 
   switch (body.action) {
     case 'setup': {
-      locked();
-      if (twoFactorEnabled()) throw fail('Verifikasi dua langkah sudah aktif.');
-      verify(checkCredentials(loginUser(), String(body.password ?? '')), 'Password salah.');
-      clearFailures(key);
-      const secret = beginSetup();
+      if (twoFactorEnabled(account.id)) throw fail('Verifikasi dua langkah sudah aktif.');
+      await confirmPassword(context, String(body.password ?? ''));
+      const secret = beginSetup(account.id);
       const qr = qrcode(0, 'M');
-      qr.addData(totpUri(secret, loginUser()));
+      qr.addData(totpUri(secret, username));
       qr.make();
       return { secret, qr: qr.createDataURL(5, 10) };
     }
     case 'enable': {
-      locked();
-      if (twoFactorEnabled()) throw fail('Verifikasi dua langkah sudah aktif.');
-      const recovery = finishSetup(String(body.code ?? ''));
-      verify(recovery !== null, 'Kode salah. Pastikan jam di ponsel dan server tepat.', 'code_failed');
+      if (twoFactorEnabled(account.id)) throw fail('Verifikasi dua langkah sudah aktif.');
+      let recovery: string[] | null = null;
+      checkCode(() => (recovery = finishSetup(account.id, String(body.code ?? ''))) !== null, 'Kode salah. Pastikan jam di ponsel dan server tepat.');
       record(context, 'twofa_on', { username });
       return { recovery };
     }
     case 'disable':
-      locked();
-      verify(checkCredentials(loginUser(), String(body.password ?? '')), 'Password salah.');
-      verify(checkSecondFactor(String(body.code ?? '')), 'Kode verifikasi salah atau sudah dipakai.', 'code_failed');
-      clearFailures(key);
-      disableTwoFactor();
+      await confirmPassword(context, String(body.password ?? ''));
+      checkCode(() => checkSecondFactor(account.id, String(body.code ?? '')), 'Kode verifikasi salah atau sudah dipakai.');
+      disableTwoFactor(account.id);
       record(context, 'twofa_off', { username });
       alertChange(context, 'twofa_off');
       return {};
+    case 'password': {
+      await confirmPassword(context, String(body.password ?? ''));
+      await changePassword(account, String(body.newPassword ?? ''));
+      record(context, 'password_changed', { username });
+      // Semua browser lain harus login lagi; yang ini mendapat cookie baru.
+      revokeLogins(account.id);
+      SSHManager.closeUser(account.id);
+      await new Promise((r) => setTimeout(r, 2));
+      const { token, maxAge } = createToken(account);
+      setAppCookie(context, token, maxAge);
+      return {};
+    }
+    case 'logout-all':
+      record(context, 'logout_all', { username });
+      revokeLogins(account.id);
+      SSHManager.closeUser(account.id);
+      clearAppCookie(context);
+      return {};
     case 'policy': {
+      need(context, 'admin');
       const before = loginPolicy();
       const policy = saveLoginPolicy(body);
       record(context, 'policy_changed', { username, detail: `${policy.maxAttempts}x / ${policy.lockMinutes}m` });
       if ((before.alertAttack && !policy.alertAttack) || (before.alertDevice && !policy.alertDevice)) alertChange(context, 'alerts_off');
       return { policy };
     }
-    case 'logout-all':
-      record(context, 'logout_all', { username });
-      revokeAllTokens();
-      SSHManager.closeOwned();
-      clearAppCookie(context);
-      return {};
     default:
       throw fail(`Aksi tidak dikenal: ${body.action}`);
   }

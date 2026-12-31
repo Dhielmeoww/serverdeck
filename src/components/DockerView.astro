@@ -44,14 +44,14 @@ import '@xterm/xterm/css/xterm.css';
           </select>
         </div>
         <div data-toolbar="images" class="hidden items-center gap-2">
-          <form id="dk-pull-form" class="flex items-center gap-2">
+          <form id="dk-pull-form" data-min="operator" class="flex items-center gap-2">
             <input id="dk-pull-ref" placeholder="nginx:latest" aria-label="Image yang di-pull" class="field-input w-44 font-mono text-[12px]" />
             <button type="submit" class="btn-primary"><Icon name="save" size={15} />Pull</button>
           </form>
-          <button type="button" id="dk-image-prune" class="btn-secondary" title="Hapus image dangling (tanpa tag)">Bersihkan</button>
+          <button type="button" id="dk-image-prune" data-min="operator" class="btn-secondary" title="Hapus image dangling (tanpa tag)">Bersihkan</button>
         </div>
         <div data-toolbar="volumes" class="hidden items-center gap-2">
-          <button type="button" id="dk-volume-prune" class="btn-secondary" title="Hapus volume yang tidak dipakai container mana pun">Bersihkan tak terpakai</button>
+          <button type="button" id="dk-volume-prune" data-min="operator" class="btn-secondary" title="Hapus volume yang tidak dipakai container mana pun">Bersihkan tak terpakai</button>
         </div>
       </div>
 
@@ -78,11 +78,11 @@ import '@xterm/xterm/css/xterm.css';
     </div>
 
     <div id="dk-detail-tabs" class="segmented scroll-tabs mb-4 sm:w-[560px] sm:grid-cols-5">
-      <button type="button" data-dtab="overview" class="is-active">Ringkasan</button>
+      <button type="button" data-min="operator" data-dtab="overview" class="is-active">Ringkasan</button>
       <button type="button" data-dtab="logs">Logs</button>
       <button type="button" data-dtab="stats">Stats</button>
-      <button type="button" data-dtab="console">Console</button>
-      <button type="button" data-dtab="inspect">Inspect</button>
+      <button type="button" data-min="operator" data-dtab="console">Console</button>
+      <button type="button" data-min="operator" data-dtab="inspect">Inspect</button>
     </div>
 
     <div data-dpanel="overview" id="dk-overview"></div>

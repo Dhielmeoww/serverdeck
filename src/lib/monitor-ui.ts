@@ -166,7 +166,7 @@ function incidentRow(i: Incident) {
       <div class="px-4 pb-4 text-[12.5px] text-slate-600">
         ${i.details.length ? `<ul class="list-disc space-y-1 pl-5">${i.details.map((d) => `<li>${escapeHtml(d)}</li>`).join('')}</ul>` : '<p class="text-slate-400">Tidak ada rincian tambahan.</p>'}
         ${i.log ? `<pre class="mt-3 overflow-x-auto rounded-lg bg-slate-950 p-3 font-mono text-[11.5px] leading-relaxed text-slate-200">${escapeHtml(i.log)}</pre>` : ''}
-        ${open ? `<button type="button" data-act="dismiss" data-rule="${escapeHtml(i.rule)}" data-subject="${escapeHtml(i.subject)}" class="btn-secondary mt-3 h-8">Tutup insiden</button>` : ''}
+        ${open ? `<button type="button" data-min="operator" data-act="dismiss" data-rule="${escapeHtml(i.rule)}" data-subject="${escapeHtml(i.subject)}" class="btn-secondary mt-3 h-8">Tutup insiden</button>` : ''}
       </div>
     </details>`;
 }
@@ -201,10 +201,10 @@ async function loadDetail() {
       </div>
       <div class="flex flex-wrap items-center gap-2">
         <div class="segmented !grid-cols-4" role="group" aria-label="Rentang waktu">${[1, 6, 24, 168].map((h) => `<button type="button" data-hours="${h}" class="px-3 ${h === hours ? 'is-active' : ''}" aria-pressed="${h === hours}">${h === 168 ? '7 hari' : `${h} jam`}</button>`).join('')}</div>
-        <button type="button" data-act="check" class="icon-btn" title="Periksa sekarang" aria-label="Periksa sekarang" ${t.enabled ? '' : 'disabled'}>${svg(ICON.refresh)}</button>
-        <button type="button" data-act="settings" class="icon-btn" title="Aturan alert" aria-label="Aturan alert">${svg(ICON.settings)}</button>
-        <button type="button" data-act="toggle" class="icon-btn" title="${t.enabled ? 'Jeda' : 'Lanjutkan'} pemantauan" aria-label="${t.enabled ? 'Jeda' : 'Lanjutkan'} pemantauan">${svg(t.enabled ? ICON.pauseBars : ICON.play)}</button>
-        <button type="button" data-act="remove" class="icon-btn hover:bg-red-50 hover:text-red-600" title="Berhenti memantau" aria-label="Berhenti memantau">${svg(ICON.trash)}</button>
+        <button type="button" data-min="operator" data-act="check" class="icon-btn" title="Periksa sekarang" aria-label="Periksa sekarang" ${t.enabled ? '' : 'disabled'}>${svg(ICON.refresh)}</button>
+        <button type="button" data-min="admin" data-act="settings" class="icon-btn" title="Aturan alert" aria-label="Aturan alert">${svg(ICON.settings)}</button>
+        <button type="button" data-min="admin" data-act="toggle" class="icon-btn" title="${t.enabled ? 'Jeda' : 'Lanjutkan'} pemantauan" aria-label="${t.enabled ? 'Jeda' : 'Lanjutkan'} pemantauan">${svg(t.enabled ? ICON.pauseBars : ICON.play)}</button>
+        <button type="button" data-min="admin" data-act="remove" class="icon-btn hover:bg-red-50 hover:text-red-600" title="Berhenti memantau" aria-label="Berhenti memantau">${svg(ICON.trash)}</button>
       </div>
     </div>
     <div class="mb-4 grid gap-4 lg:grid-cols-3">

@@ -17,6 +17,7 @@ A web app for managing Linux and Windows servers over SSH: files, terminal, pipe
 | **MCP server** | Lets Claude, Cursor, VS Code, and other MCP clients check and manage your servers |
 | **Hermes Agent** | Install and chat with the [Hermes](https://hermes-agent.nousresearch.com) AI agent on the server |
 | **Storage** | Disk usage per folder, largest files |
+| **Users and roles** | Separate accounts with roles, access per server, and an activity log |
 | **Languages** | English, Indonesian, Japanese, Simplified Chinese, and Korean. Follows the browser language until you choose one |
 | **Themes** | System, light, sand, dark, midnight, and black. Saved per browser |
 
@@ -64,8 +65,8 @@ docker compose pull && docker compose up -d
 | `STORAGE_MODE` | `browser` | `browser` or `database`, see [Data storage](#data-storage) |
 | `DATA_DIR` | `/data` | Database folder |
 | `SECURITY_ENABLELOGIN` | `true` | Require a web login before the SSH login |
-| `SECURITY_USERNAME` | `admin` | Web login username |
-| `SECURITY_PASSWORD` | *(empty)* | Web login password. While empty, access is denied |
+| `SECURITY_USERNAME` | `admin` | Username of the main account, always an admin |
+| `SECURITY_PASSWORD` | *(empty)* | Password of the main account. While empty, access is denied |
 | `SECURITY_SECRET` | *(random)* | Encryption key. To change it later, see [Security](#security) |
 | `TRUST_PROXY` | *(empty)* | `true` behind a reverse proxy, or the number of proxies |
 | `SECURITY_SECRET_OLD` | *(empty)* | Previous encryption key, only while changing it |
@@ -86,6 +87,22 @@ docker compose pull && docker compose up -d
 
 To back up, copy the `serverdeck-data` folder and keep your `SECURITY_SECRET`.
 
+## Users and roles
+
+Needs database mode and web login. Under **Users → Add user**, choose a role and the servers the person may open. They get a temporary password that must be changed at first login.
+
+| | View only | Operator | Admin |
+|---|---|---|---|
+| File listings, container status and logs, storage, monitoring | ✓ | ✓ | ✓ |
+| Terminal, file contents, Docker changes, own pipelines, Lakehouse, Hermes | | ✓ | ✓ |
+| All servers, saved connections, users, MCP tokens, alerts, backup | | | ✓ |
+
+- Operators and viewers can only open saved servers assigned to them. An admin makes the first connection and approves the host key.
+- **Everyone uses the SSH user saved for that server.** An operator can do anything that user can do, so save a limited SSH user instead of `root` where possible.
+- Container logs may contain sensitive data, and viewers can read them.
+- **Activity** records who did what on which server for 180 days. Text typed in the interactive terminal, file contents, and actions taken through MCP are not in it; MCP has its own log.
+- Disabling a user logs them out, closes their SSH sessions, and revokes MCP tokens they created. It does not change passwords on your servers.
+
 ## Security
 
 - **Security page:** every login, failed attempt, SSH login, and vulnerability scan, with IP, country, and network. Set the lockout policy and Telegram/Discord alerts there (database mode). Locations come from an offline database; no IP is sent to a third party.
@@ -100,6 +117,7 @@ To back up, copy the `serverdeck-data` folder and keep your `SECURITY_SECRET`.
   ```bash
   docker exec serverdeck sqlite3 /data/serverdeck.db "DELETE FROM settings WHERE key='totp'"
   ```
+  This is for the main account. For other accounts, an admin resets it on the **Users** page.
 - **SSH host keys:** the first login to a server shows its fingerprint. Compare it with the output of this command on the server:
   ```bash
   for f in /etc/ssh/ssh_host_*_key.pub; do ssh-keygen -lf "$f"; done

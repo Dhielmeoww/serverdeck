@@ -73,7 +73,7 @@ export function createConsole(
     const [{ Terminal }, { FitAddon }] = await Promise.all([import('@xterm/xterm'), import('@xterm/addon-fit')]);
     term = new Terminal({
       cursorBlink: true,
-      fontFamily: '"JetBrains Mono", ui-monospace, monospace',
+      fontFamily: '"JetBrains Mono Variable", ui-monospace, monospace',
       fontSize: 13,
       scrollback: 5000,
       theme: { background: '#020617', foreground: '#e2e8f0', cursor: '#7CC8A5', selectionBackground: '#17624C' },

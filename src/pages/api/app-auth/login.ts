@@ -1,10 +1,11 @@
 import type { APIRoute } from 'astro';
 import {
-  attemptKey, checkCredentials, clearFailures, createToken, lockedFor, loggableName, loginEnabled, loginProblem,
+  attemptKey, clearFailures, createToken, forgiveFailure, lockedFor, lockMessage, loggableName, loginEnabled, loginProblem,
   recordFailure, rememberDevice, setAppCookie,
 } from '../../../lib/app-auth';
 import { alertAttack, alertNewDevice } from '../../../lib/security-alert';
 import { record, type EventKind } from '../../../lib/security-log';
+import { authenticate, changePassword, touchLogin } from '../../../lib/users';
 import { checkSecondFactor, twoFactorEnabled } from '../../../lib/two-factor';
 
 export const prerender = false;
@@ -37,7 +38,11 @@ async function readSmall(request: Request): Promise<any> {
   }
 }
 
-/** { username, password, code? } → { success } atau { needCode: true } bila verifikasi dua langkah aktif. */
+/**
+ * { username, password, code?, newPassword? } → { success }
+ *   { needCode: true }      verifikasi dua langkah aktif
+ *   { needPassword: true }  password sementara harus diganti
+ */
 export const POST: APIRoute = async (context) => {
   if (!loginEnabled()) return json({ success: true });
   const problem = loginProblem();
@@ -53,29 +58,47 @@ export const POST: APIRoute = async (context) => {
   const name = loggableName(username);
   if (wait) {
     record(context, 'login_blocked', { username: name });
-    return json({ error: `Terlalu banyak percobaan gagal. Coba lagi dalam ${Math.ceil(wait / 60)} menit.` }, 429);
+    return json({ error: lockMessage(wait) }, 429);
   }
+  // Dihitung sebelum password diperiksa: tebakan serentak tidak boleh lolos selama hash dihitung.
+  const locked = recordFailure(key);
   const refuse = async (kind: EventKind, error: string, extra = {}) => {
-    const locked = recordFailure(key);
     record(context, kind, { username: name });
     alertAttack(locked);
     // Jeda kecil memperlambat tebak-tebakan otomatis.
     await new Promise((r) => setTimeout(r, 400));
     return json({ error, ...extra }, 401);
   };
+  const ask = (what: object) => {
+    forgiveFailure(key);
+    return json(what);
+  };
 
-  if (!checkCredentials(username, String(body.password ?? ''))) return refuse('login_failed', 'Username atau password salah.');
-  if (twoFactorEnabled()) {
-    const code = String(body.code ?? '').trim();
-    if (!code) return json({ needCode: true });
-    if (!checkSecondFactor(code)) return refuse('code_failed', 'Kode verifikasi salah atau sudah dipakai.', { needCode: true });
+  const found = await authenticate(username, String(body.password ?? ''));
+  if (!found) return refuse('login_failed', 'Username atau password salah.');
+  const { account, mustChange } = found;
+  const code = String(body.code ?? '').trim();
+  const newPassword = String(body.newPassword ?? '');
+  const needCode = twoFactorEnabled(account.id);
+  if (needCode && !code) return ask({ needCode });
+  if (mustChange && !newPassword) return ask({ needPassword: true });
+  if (needCode && !checkSecondFactor(account.id, code)) return refuse('code_failed', 'Kode verifikasi salah atau sudah dipakai.', { needCode });
+  if (mustChange) {
+    try {
+      await changePassword(account, newPassword);
+    } catch (err: any) {
+      forgiveFailure(key);
+      return json({ error: err.message, needPassword: true, needCode }, 400);
+    }
+    record(context, 'password_changed', { username: account.username });
   }
 
   clearFailures(key);
+  touchLogin(account.id);
   const newDevice = rememberDevice(context);
-  record(context, 'login_ok', { username, detail: newDevice ? 'new-device' : '' });
-  if (newDevice) alertNewDevice(context);
-  const { token, maxAge } = createToken(username);
+  record(context, 'login_ok', { username: account.username, detail: newDevice ? 'new-device' : '' });
+  if (newDevice) alertNewDevice(context, account.username);
+  const { token, maxAge } = createToken(account);
   setAppCookie(context, token, maxAge);
   return json({ success: true });
 };

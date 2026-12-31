@@ -1,4 +1,6 @@
 import type { APIRoute } from 'astro';
+import { atLeast } from '../../../lib/access';
+import { mayUseServer } from '../../../lib/users';
 import { HostKeyError } from '../../../lib/host-keys';
 import { SSHManager } from '../../../lib/ssh-session';
 import { clearLegacySessionCookie } from '../../../lib/auth-cookie';
@@ -24,11 +26,14 @@ const json = (data: unknown, status = 200) =>
  * orang yang sekadar tahu alamat ServerDeck tidak bisa memakai password tersimpan.
  */
 export const POST: APIRoute = async (context) => {
+  const isAdmin = atLeast(context, 'admin');
   let target = '';
   const log = (kind: EventKind) => target && record(context, kind, { username: context.locals.appUser, detail: target });
   try {
     const body = await context.request.json();
     const dbMode = storageMode() === 'database';
+    // Menyimpan koneksi mengubah password yang dipakai semua orang.
+    if (!isAdmin) delete body.save;
 
     let host = String(body.host ?? '').trim();
     let port = Number(body.port) || 22;
@@ -37,6 +42,9 @@ export const POST: APIRoute = async (context) => {
     let privateKey: string | undefined = body.privateKey ? String(body.privateKey).trim() : undefined;
     let passphrase: string | undefined = body.passphrase ? String(body.passphrase) : undefined;
     const connectionId = body.connectionId ? String(body.connectionId) : '';
+
+    // Selain admin hanya boleh membuka server yang diberikan kepadanya, bukan alamat bebas di jaringan.
+    if (!isAdmin && (!connectionId || !mayUseServer(context.locals.account, connectionId))) return json({ error: 'Kamu tidak punya akses ke server ini. Hubungi admin.' }, 403);
 
     if (connectionId) {
       if (!dbMode) return json({ error: 'Koneksi tersimpan hanya tersedia di mode database' }, 400);
@@ -59,7 +67,7 @@ export const POST: APIRoute = async (context) => {
     }
 
     target = `${username}@${host}:${port}`;
-    const { sessionId, sessionInfo } = await SSHManager.createSession({ host, port, username, password, privateKey, passphrase, owner: context.locals.loginId ?? '', hostKey: body.hostKey ? String(body.hostKey) : undefined });
+    const { sessionId, sessionInfo } = await SSHManager.createSession({ host, port, username, password, privateKey, passphrase, owner: context.locals.loginId ?? '', user: context.locals.account?.id, hostKey: isAdmin && body.hostKey ? String(body.hostKey) : undefined });
     log('ssh_ok');
     target = '';
     clearLegacySessionCookie(context);
@@ -91,6 +99,7 @@ export const POST: APIRoute = async (context) => {
     if (!(error instanceof HostKeyError)) log('ssh_failed');
     else if (error.code === 'host_key_changed') log('host_key_changed');
     // Belum ada password yang terkirim: browser meminta persetujuan lalu mencoba lagi.
+    if (error instanceof HostKeyError && !isAdmin) return json({ error: 'Kunci host server ini belum dikenal atau berubah. Minta admin memeriksanya dulu.' }, 409);
     if (error instanceof HostKeyError) return json({ error: error.message, code: error.code, fingerprint: error.fingerprint, previous: error.previous }, 409);
     console.error('Login error:', error?.message || error);
     return json({ error: error.message || 'Failed to connect to SSH server' }, 401);

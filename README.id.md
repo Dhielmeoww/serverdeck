@@ -17,6 +17,7 @@ Aplikasi web untuk mengelola server Linux dan Windows lewat SSH: file, terminal,
 | **Server MCP** | Claude, Cursor, VS Code, dan klien MCP lain bisa memeriksa dan mengelola servermu |
 | **Hermes Agent** | Pasang dan chat dengan agent AI [Hermes](https://hermes-agent.nousresearch.com) di server |
 | **Storage** | Pemakaian disk per folder, file terbesar |
+| **Pengguna dan peran** | Akun terpisah dengan peran, izin per server, dan log aktivitas |
 | **Bahasa** | Indonesia, Inggris, Jepang, Mandarin, dan Korea. Mengikuti bahasa browser sampai kamu memilih sendiri |
 | **Tema** | Ikuti sistem, terang, pasir, gelap, malam, dan hitam. Tersimpan per browser |
 
@@ -69,6 +70,22 @@ Daftar variabel konfigurasi ada di [README bahasa Inggris](README.md#configurati
 
 Untuk cadangan, salin folder `serverdeck-data` dan simpan nilai `SECURITY_SECRET`.
 
+## Pengguna dan peran
+
+Butuh mode database dan login web. Di **Pengguna → Tambah pengguna**, pilih peran dan server yang boleh dibuka. Orangnya mendapat password sementara yang wajib diganti saat login pertama.
+
+| | Hanya lihat | Operator | Admin |
+|---|---|---|---|
+| Daftar file, status dan log container, storage, monitoring | ✓ | ✓ | ✓ |
+| Terminal, isi file, perubahan Docker, pipeline miliknya, Lakehouse, Hermes | | ✓ | ✓ |
+| Semua server, koneksi tersimpan, pengguna, token MCP, alert, backup | | | ✓ |
+
+- Operator dan "hanya lihat" cuma bisa membuka server tersimpan yang diberikan kepadanya. Admin yang membuat koneksi pertama dan menyetujui kunci host.
+- **Semua orang memakai user SSH yang tersimpan untuk server itu.** Operator bisa melakukan apa pun yang bisa dilakukan user tersebut, jadi bila bisa, simpan user SSH terbatas, bukan `root`.
+- Log container bisa memuat data peka, dan "hanya lihat" bisa membacanya.
+- **Aktivitas** mencatat siapa melakukan apa di server mana selama 180 hari. Ketikan di terminal interaktif, isi file, dan tindakan lewat MCP tidak ada di sana; MCP punya log sendiri.
+- Menonaktifkan pengguna mengeluarkannya, menutup sesi SSH-nya, dan mencabut token MCP buatannya. Password di servermu tidak ikut berubah.
+
 ## Keamanan
 
 - **Halaman Keamanan:** semua login, percobaan gagal, login SSH, dan pemindaian celah, lengkap dengan IP, negara, dan jaringannya. Kebijakan penguncian dan alert Telegram/Discord juga diatur di sana (mode database). Lokasi dibaca dari database offline; tidak ada IP yang dikirim ke pihak ketiga.
@@ -83,6 +100,7 @@ Untuk cadangan, salin folder `serverdeck-data` dan simpan nilai `SECURITY_SECRET
   ```bash
   docker exec serverdeck sqlite3 /data/serverdeck.db "DELETE FROM settings WHERE key='totp'"
   ```
+  Perintah ini untuk akun utama. Untuk akun lain, admin meresetnya di halaman **Pengguna**.
 - **Kunci host SSH:** login pertama ke sebuah server menampilkan sidik jarinya. Cocokkan dengan hasil perintah ini di server:
   ```bash
   for f in /etc/ssh/ssh_host_*_key.pub; do ssh-keygen -lf "$f"; done

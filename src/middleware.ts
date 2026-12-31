@@ -1,6 +1,9 @@
 import type { APIContext, MiddlewareNext } from 'astro';
 import { defineMiddleware } from 'astro:middleware';
 import { APP_COOKIE, loginEnabled, readToken } from './lib/app-auth';
+import { atLeast, DENIED, minimumRole } from './lib/access';
+import { watch } from './lib/activity';
+import { alertAttack } from './lib/security-alert';
 import { secureHeaders } from './lib/headers';
 import { record } from './lib/security-log';
 import { startMonitor } from './lib/monitor/engine';
@@ -22,12 +25,22 @@ const PROBE = /\/\.(env|git|aws|ssh|svn|vscode|ds_store|htaccess)|\/(wp-|xmlrpc|
  */
 export const onRequest = defineMiddleware(async (context, next) => secureHeaders(context, await gate(context, next)));
 
+const json = (data: unknown, status: number) => new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json' } });
+
+/** Jalankan permintaan lalu catat di log aktivitas. */
+async function logged(context: APIContext, next: MiddlewareNext): Promise<Response> {
+  const entry = watch(context);
+  const res = await next();
+  await entry?.finish(res.status);
+  return res;
+}
+
 async function gate(context: APIContext, next: MiddlewareNext): Promise<Response> {
   const path = context.url.pathname;
 
   if (!loginEnabled()) {
     if (path === '/login') return context.redirect('/');
-    return next();
+    return logged(context, next);
   }
 
   if (path.startsWith('/_astro/') || path === '/favicon.ico') return next();
@@ -39,8 +52,13 @@ async function gate(context: APIContext, next: MiddlewareNext): Promise<Response
   }
 
   const login = readToken(context.cookies.get(APP_COOKIE)?.value);
-  const user = login?.u;
+  const user = login?.account.username;
+  context.locals.account = login?.account;
   context.locals.appUser = user;
+  context.locals.failedLogin = (locked) => {
+    record(context, 'login_failed', { username: user });
+    alertAttack(locked);
+  };
   context.locals.loginId = login?.id;
 
   if (PUBLIC_PATHS.has(path)) {
@@ -48,7 +66,16 @@ async function gate(context: APIContext, next: MiddlewareNext): Promise<Response
     return next();
   }
 
-  if (user) return next();
+  if (user) {
+    // Pola rute yang dipakai, bukan alamatnya: variasi penulisan alamat tidak boleh melewati pemeriksaan.
+    const route = context.routePattern;
+    if ((route.startsWith('/api/') || path.startsWith('/api/')) && !atLeast(context, minimumRole(context.request.method, route))) {
+      const denied = json({ error: DENIED }, 403);
+      await watch(context)?.finish(403);
+      return denied;
+    }
+    return logged(context, next);
+  }
   if (PROBE.test(path)) record(context, 'probe', { detail: path });
 
   // Hanya pembukaan halaman yang dialihkan ke login; program lain mendapat JSON.

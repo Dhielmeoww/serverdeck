@@ -1,0 +1,279 @@
+---
+import Icon from './Icon.astro';
+import { loginEnabled } from '../lib/app-auth';
+import { storageMode } from '../lib/config';
+
+const ready = storageMode() === 'database' && loginEnabled();
+---
+
+<section data-view-panel="users" class="hidden">
+  <div class="mb-5 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+    <div class="min-w-0">
+      <h1 class="text-[20px] font-bold tracking-tight text-slate-900">Pengguna</h1>
+      <p class="mt-0.5 text-[13px] text-slate-500">Siapa yang boleh masuk, server mana yang boleh dibuka, dan apa yang mereka lakukan.</p>
+    </div>
+    {ready && <button type="button" id="us-add" class="btn-primary"><Icon name="plus" size={16} />Tambah pengguna</button>}
+  </div>
+
+  {!ready && (
+    <div class="card p-5">
+      <p class="text-[14px] font-semibold text-slate-900">Belum bisa dipakai</p>
+      <p class="mt-1.5 text-[13px] leading-relaxed text-slate-600">Banyak akun butuh mode database dan login web. Aktifkan di docker-compose.yml:</p>
+      <pre class="mt-3 overflow-x-auto rounded-lg bg-slate-950 p-3 font-mono text-[12px] leading-relaxed text-slate-200">environment:
+  - STORAGE_MODE=database
+  - SECURITY_ENABLELOGIN=true
+volumes:
+  - ./serverdeck-data:/data</pre>
+    </div>
+  )}
+
+  {ready && (
+    <div>
+      <div class="mb-5 card overflow-hidden"><div id="us-list"></div></div>
+
+      <div class="mb-5 grid gap-3 md:grid-cols-3">
+        <div class="card p-4"><p class="text-[13px] font-semibold text-slate-900">Hanya lihat</p><p class="mt-1 text-[12.5px] leading-relaxed text-slate-500">Melihat daftar file, status dan log container, storage, dan monitoring. Tidak bisa membuka isi file, terminal, atau mengubah apa pun.</p></div>
+        <div class="card p-4"><p class="text-[13px] font-semibold text-slate-900">Operator</p><p class="mt-1 text-[12.5px] leading-relaxed text-slate-500">Memakai terminal, file, Docker, dan pipeline miliknya. Lewat terminal, ia bisa melakukan apa pun yang bisa dilakukan user SSH server itu.</p></div>
+        <div class="card p-4"><p class="text-[13px] font-semibold text-slate-900">Admin</p><p class="mt-1 text-[12.5px] leading-relaxed text-slate-500">Semua server dan semua pengaturan, termasuk pengguna, koneksi, token MCP, dan backup.</p></div>
+      </div>
+
+      <div class="card overflow-hidden">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-4 py-2.5">
+          <p class="text-[14px] font-semibold text-slate-900">Aktivitas</p>
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="us-user" class="field-input w-auto" aria-label="Pengguna"><option value="">Semua pengguna</option></select>
+            <select id="us-days" class="field-input w-auto" aria-label="Rentang waktu">
+              <option value="1">24 jam terakhir</option>
+              <option value="7" selected>7 hari terakhir</option>
+              <option value="30">30 hari terakhir</option>
+              <option value="180">180 hari terakhir</option>
+            </select>
+            <button type="button" id="us-refresh" class="icon-btn size-9 border border-slate-200" title="Muat ulang" aria-label="Muat ulang"><Icon name="refresh" size={16} /></button>
+          </div>
+        </div>
+        <div id="us-activity"></div>
+        <div id="us-more" class="hidden border-t border-slate-100 p-3 text-center"><button type="button" class="btn-secondary">Muat lebih banyak</button></div>
+        <p class="border-t border-slate-100 px-4 py-2.5 text-[12px] text-slate-400">Disimpan 180 hari. Yang diketik di terminal interaktif dan isi file tidak dicatat, hanya kapan dibuka.</p>
+      </div>
+    </div>
+  )}
+
+  <div id="us-dialog" class="dialog-backdrop" role="dialog" aria-modal="true" aria-labelledby="us-dialog-title">
+    <form id="us-form" class="dialog max-h-[90vh] max-w-[480px] overflow-y-auto">
+      <p id="us-dialog-title" class="dialog-title"></p>
+      <div id="us-dialog-body" class="mt-4"></div>
+      <label id="us-confirm-field" class="mt-4 block border-t border-slate-100 pt-4"><span class="field-label">Password akunmu sendiri</span><input id="us-confirm" type="password" autocomplete="current-password" class="field-input" /></label>
+      <p id="us-dialog-error" class="mt-3 hidden rounded-lg bg-red-50 px-3 py-2 text-[12.5px] text-red-700" role="alert"></p>
+      <div class="dialog-actions">
+        <button type="button" id="us-dialog-cancel" class="btn-secondary">Batal</button>
+        <button type="submit" id="us-dialog-ok" class="btn-primary"></button>
+      </div>
+    </form>
+  </div>
+</section>
+
+<script>
+  import { api, escapeHtml, formatRelative, ICON, onView, svg, toast } from '../lib/client';
+
+  type Role = 'viewer' | 'operator' | 'admin';
+  interface User { id: string; username: string; role: Role; servers: string[] | null; disabled: boolean; pending: boolean; lastLoginAt: number | null; twoFactor: boolean }
+  interface Data { me: string; owner: { username: string; twoFactor: boolean }; users: User[]; connections: { id: string; label: string }[] }
+  interface Activity { rows: { id: number; at: number; username: string; ip: string; server: string; action: string; detail: string; ok: number }[]; more: boolean; users: string[] }
+
+  const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+  const ROLE: Record<Role, string> = { viewer: 'Hanya lihat', operator: 'Operator', admin: 'Admin' };
+  const ACTIONS: Record<string, string> = {
+    exec: 'Menjalankan perintah', console: 'Terminal', 'files/read': 'Membuka file', 'files/download': 'Mengunduh file', 'files/save': 'Menyimpan file',
+    'files/upload': 'Mengunggah file', 'files/mkdir': 'Membuat folder', 'files/rename': 'Mengubah nama', 'files/delete': 'Menghapus', 'files/chmod': 'Mengubah izin',
+    'docker/containers': 'Container', 'docker/images': 'Image', 'docker/volumes': 'Volume', 'docker/deploy': 'Mengubah container', pipelines: 'Pipeline', lakehouse: 'Data Lakehouse',
+    hermes: 'Hermes Agent', monitor: 'Monitoring', connections: 'Koneksi', users: 'Pengguna', 'mcp-tokens': 'Token MCP', 'db/backup': 'Mengunduh backup',
+  };
+  const PAGE = 50;
+  let limit = PAGE;
+  let data: Data | null = null;
+  const empty = (text: string) => `<p class="px-4 py-10 text-center text-[13px] text-slate-400">${text}</p>`;
+
+  function row(u: { id: string; username: string; role: Role; twoFactor: boolean }, info: string, extra: string, actions: string) {
+    return `<div data-user="${escapeHtml(u.id)}" class="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-slate-100 px-4 py-3 last:border-0">
+      <div class="min-w-0 flex-1 basis-56">
+        <p class="flex flex-wrap items-center gap-2 text-[13px] font-medium text-slate-900"><span translate="no">${escapeHtml(u.username)}</span>
+          <span class="badge ${u.role === 'admin' ? 'badge-amber' : 'badge-slate'}">${ROLE[u.role]}</span>
+          ${u.twoFactor ? '<span class="badge badge-green">2FA aktif</span>' : '<span class="badge badge-slate">Tanpa 2FA</span>'}${extra}</p>
+        ${info}
+      </div>
+      <div class="flex flex-wrap items-center gap-1">${actions}</div>
+    </div>`;
+  }
+
+  async function loadUsers() {
+    try {
+      data = await api<Data>('/api/users');
+    } catch (err: any) {
+      $('us-list').innerHTML = empty(escapeHtml(err.message));
+      return;
+    }
+    const d = data;
+    const label = (id: string) => d.connections.find((c) => c.id === id)?.label;
+    const icon = (act: string, title: string, path: string, danger = false) =>
+      `<button type="button" data-act="${act}" title="${title}" aria-label="${title}" class="icon-btn ${danger ? 'hover:bg-red-50 hover:text-red-600' : ''}">${svg(path)}</button>`;
+    $('us-list').innerHTML = row({ id: 'owner', role: 'admin', ...d.owner }, '<p class="mt-0.5 text-[12px] text-slate-500">Akun utama, diatur lewat environment Docker. Tidak bisa dihapus.</p>', '', '')
+      + d.users.map((u) => row(u,
+        `<p class="mt-0.5 break-words text-[12px] text-slate-500">${u.servers === null ? 'Semua server' : u.servers.length ? `<span translate="no">${escapeHtml(u.servers.map(label).filter(Boolean).join(', '))}</span>` : 'Belum punya akses server'}</p>
+         <p class="text-[12px] text-slate-400">${u.lastLoginAt ? `Masuk ${formatRelative(u.lastLoginAt)}` : 'Belum pernah masuk'}</p>`,
+        `${u.disabled ? '<span class="badge badge-red">Nonaktif</span>' : ''}${u.pending ? '<span class="badge badge-amber">Password sementara</span>' : ''}`,
+        u.id === d.me ? '<span class="text-[12px] text-slate-400">Akunmu</span>'
+          : icon('edit', 'Ubah peran dan server', ICON.edit) + icon('reset-password', 'Reset password', ICON.key) + (u.twoFactor ? icon('reset-2fa', 'Reset 2FA', ICON.refresh) : '')
+            + (u.disabled ? icon('enable', 'Aktifkan', ICON.play) : icon('disable', 'Nonaktifkan', ICON.pauseBars)) + icon('delete', 'Hapus pengguna', ICON.trash, true))).join('');
+  }
+
+  async function loadActivity() {
+    let d: Activity;
+    const user = $<HTMLSelectElement>('us-user');
+    try {
+      d = await api<Activity>(`/api/activity?days=${$<HTMLSelectElement>('us-days').value}&user=${encodeURIComponent(user.value)}&limit=${limit}`);
+    } catch (err: any) {
+      $('us-activity').innerHTML = empty(escapeHtml(err.message));
+      return;
+    }
+    const chosen = user.value;
+    user.innerHTML = '<option value="">Semua pengguna</option>' + d.users.map((u) => `<option translate="no" value="${escapeHtml(u)}">${escapeHtml(u)}</option>`).join('');
+    user.value = chosen;
+    $('us-activity').innerHTML = d.rows.map((r) => {
+      const [name, ...rest] = r.action.split(' ');
+      return `<div class="grid gap-x-4 gap-y-1 border-b border-slate-100 px-4 py-2.5 text-[12.5px] last:border-0 md:grid-cols-[minmax(0,6fr)_minmax(0,4fr)_minmax(0,3fr)]">
+        <div class="min-w-0">
+          <p class="flex flex-wrap items-center gap-1.5"><span class="font-medium text-slate-900">${ACTIONS[name] ?? escapeHtml(name)}</span>${rest.length ? `<code class="font-mono text-[11.5px] text-slate-500">${escapeHtml(rest.join(' '))}</code>` : ''}${r.ok ? '' : '<span class="badge badge-red">Gagal atau ditolak</span>'}</p>
+          ${r.detail ? `<p translate="no" class="mt-0.5 break-all font-mono text-[11.5px] text-slate-500">${escapeHtml(r.detail)}</p>` : ''}
+        </div>
+        <div class="min-w-0" translate="no"><p class="truncate font-medium text-slate-900">${escapeHtml(r.username || '—')}</p><p class="truncate font-mono text-[11.5px] text-slate-500">${escapeHtml(r.server)}</p></div>
+        <div class="min-w-0 text-slate-500"><p>${new Date(r.at).toLocaleString(document.documentElement.lang, { dateStyle: 'medium', timeStyle: 'medium' })}</p><p class="font-mono text-[11.5px] text-slate-400">${escapeHtml(r.ip)}</p></div>
+      </div>`;
+    }).join('') || empty('Belum ada catatan.');
+    $('us-more').classList.toggle('hidden', !d.more);
+  }
+
+  // ---------- Dialog ----------
+
+  let submit: ((form: FormData, confirm: string) => Promise<void>) | null = null;
+
+  function openDialog(title: string, body: string, ok: string, run: typeof submit, danger = false) {
+    $('us-dialog-title').textContent = title;
+    $('us-dialog-body').innerHTML = body;
+    $('us-dialog-ok').textContent = ok;
+    $('us-dialog-ok').className = danger ? 'btn-danger' : 'btn-primary';
+    $('us-dialog-error').classList.add('hidden');
+    // Tanpa aksi berarti dialog hanya menampilkan hasil.
+    $('us-confirm-field').classList.toggle('hidden', !run);
+    $('us-dialog-cancel').classList.toggle('hidden', !run);
+    $<HTMLInputElement>('us-confirm').required = Boolean(run);
+    $<HTMLInputElement>('us-confirm').value = '';
+    $('us-dialog').classList.remove('hidden');
+    $('us-dialog').classList.add('flex');
+    submit = run;
+    ($('us-dialog-body').querySelector<HTMLElement>('input[type="text"]') ?? $(run ? 'us-confirm' : 'us-dialog-ok')).focus();
+  }
+
+  function closeDialog() {
+    $('us-dialog').classList.remove('flex');
+    $('us-dialog').classList.add('hidden');
+    // Password sementara jangan tertinggal di halaman.
+    $('us-dialog-body').innerHTML = '';
+    $<HTMLInputElement>('us-confirm').value = '';
+    submit = null;
+  }
+
+  const showPassword = (username: string, password: string) => openDialog(`Password sementara untuk ${username}`, `
+    <p class="text-[13px] leading-relaxed text-slate-600">Sampaikan lewat jalur yang aman. Berlaku 7 hari, wajib diganti saat login pertama, dan tidak ditampilkan lagi.</p>
+    <pre id="us-password" class="mt-3 select-all rounded-lg bg-slate-950 p-3 text-center font-mono text-[14px] text-slate-200">${escapeHtml(password)}</pre>`, 'Sudah saya salin', null);
+
+  function editDialog(u?: User) {
+    const role = u?.role ?? 'viewer';
+    openDialog(u ? `Ubah ${u.username}` : 'Tambah pengguna', `
+      ${u ? '' : '<label class="mb-4 block"><span class="field-label">Username</span><input type="text" name="username" required minlength="3" maxlength="64" autocomplete="off" spellcheck="false" class="field-input" /></label>'}
+      <label class="block"><span class="field-label">Peran</span><select name="role" class="field-input">${(['viewer', 'operator', 'admin'] as const).map((r) => `<option value="${r}" ${r === role ? 'selected' : ''}>${ROLE[r]}</option>`).join('')}</select></label>
+      <div id="us-servers" class="mt-4">
+        <p class="field-label">Server yang boleh dibuka</p>
+        <label class="flex items-center gap-2 text-[13px] text-slate-700"><input type="checkbox" name="allServers" ${u?.servers === null ? 'checked' : ''} /><span>Semua server, termasuk yang ditambahkan nanti</span></label>
+        <div id="us-server-list" class="mt-2 max-h-44 space-y-1.5 overflow-y-auto border-t border-slate-100 pt-2">${data!.connections.map((c) => `<label class="flex items-center gap-2 text-[13px] text-slate-700"><input type="checkbox" name="server" value="${escapeHtml(c.id)}" ${u?.servers?.includes(c.id) ? 'checked' : ''} /><span translate="no">${escapeHtml(c.label)}</span></label>`).join('') || '<p class="text-[12.5px] text-slate-500">Belum ada koneksi tersimpan.</p>'}</div>
+      </div>
+      ${u ? '<p class="mt-3 text-[12px] text-slate-500">Sesi SSH pengguna ini ditutup supaya izin baru langsung berlaku.</p>' : ''}`,
+      u ? 'Simpan' : 'Buat akun', async (f, confirm) => {
+        const username = u?.username ?? String(f.get('username')).trim();
+        const res = await api('/api/users', { action: 'save', id: u?.id, username, role: f.get('role'), allServers: f.has('allServers'), servers: f.getAll('server'), confirm });
+        if (res.password) showPassword(username, res.password);
+        else {
+          closeDialog();
+          toast('Pengguna disimpan', 'success');
+        }
+      });
+    syncServers();
+  }
+
+  function syncServers() {
+    const form = $<HTMLFormElement>('us-form');
+    const role = form.elements.namedItem('role') as HTMLSelectElement | null;
+    if (!role) return;
+    $('us-servers').classList.toggle('hidden', role.value === 'admin');
+    $('us-server-list').classList.toggle('hidden', (form.elements.namedItem('allServers') as HTMLInputElement).checked);
+  }
+
+  const ASK: Record<string, [title: string, message: string, ok: string, danger: boolean]> = {
+    'reset-password': ['Reset password?', 'Password lama tidak berlaku lagi dan semua perangkatnya dikeluarkan. Kamu mendapat password sementara yang baru.', 'Reset password', false],
+    'reset-2fa': ['Reset 2FA?', 'Pastikan yang meminta benar orangnya. Setelah ini, password saja cukup untuk masuk sampai ia mengaktifkan 2FA lagi.', 'Reset 2FA', true],
+    disable: ['Nonaktifkan pengguna?', 'Ia langsung dikeluarkan, sesi SSH-nya ditutup, dan token MCP buatannya dicabut.', 'Nonaktifkan', true],
+    enable: ['Aktifkan pengguna?', 'Ia bisa login lagi dengan password dan izin yang lama.', 'Aktifkan', false],
+    delete: ['Hapus pengguna?', 'Akunnya dihapus permanen. Pipeline miliknya dipindahkan ke akun utama; log aktivitasnya tetap ada.', 'Hapus permanen', true],
+  };
+
+  if ($('us-list')) {
+    const load = () => Promise.all([loadUsers(), loadActivity()]);
+    $('us-add').addEventListener('click', async () => {
+      if (!data) await loadUsers();
+      if (data) editDialog();
+    });
+    $('us-list').addEventListener('click', (e) => {
+      const button = (e.target as HTMLElement).closest<HTMLElement>('[data-act]');
+      const u = data?.users.find((x) => x.id === button?.closest<HTMLElement>('[data-user]')?.dataset.user);
+      if (!button || !u) return;
+      const action = button.dataset.act!;
+      if (action === 'edit') return editDialog(u);
+      const [title, message, ok, danger] = ASK[action];
+      openDialog(title, `<p translate="no" class="text-[13px] font-medium text-slate-900">${escapeHtml(u.username)}</p><p class="mt-1 text-[13px] leading-relaxed text-slate-600">${message}</p>`, ok, async (_f, confirm) => {
+        const res = await api('/api/users', { action, id: u.id, confirm });
+        if (res.password) showPassword(u.username, res.password);
+        else closeDialog();
+      }, danger);
+    });
+    $('us-form').addEventListener('change', syncServers);
+    $('us-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!submit) return closeDialog();
+      const ok = $<HTMLButtonElement>('us-dialog-ok');
+      ok.disabled = true;
+      $('us-dialog-error').classList.add('hidden');
+      try {
+        await submit(new FormData(e.target as HTMLFormElement), $<HTMLInputElement>('us-confirm').value);
+        load();
+      } catch (err: any) {
+        $('us-dialog-error').textContent = err.message;
+        $('us-dialog-error').classList.remove('hidden');
+      } finally {
+        ok.disabled = false;
+      }
+    });
+    $('us-dialog-cancel').addEventListener('click', closeDialog);
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && submit) closeDialog();
+    });
+    for (const id of ['us-user', 'us-days']) $(id).addEventListener('change', () => {
+      limit = PAGE;
+      loadActivity();
+    });
+    $('us-refresh').addEventListener('click', load);
+    $('us-more').addEventListener('click', () => {
+      limit = Math.min(1000, limit + 100);
+      loadActivity();
+    });
+    onView('users', load);
+  }
+</script>

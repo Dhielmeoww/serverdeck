@@ -7,14 +7,14 @@ import { getDb } from './db';
 export type EventKind =
   | 'login_ok' | 'login_failed' | 'code_failed' | 'login_blocked' | 'logout'
   | 'ssh_ok' | 'ssh_failed' | 'host_key_changed' | 'mcp_denied' | 'probe'
-  | 'twofa_on' | 'twofa_off' | 'logout_all' | 'policy_changed' | 'token_created';
+  | 'twofa_on' | 'twofa_off' | 'logout_all' | 'policy_changed' | 'token_created' | 'user_changed' | 'password_changed';
 
 /** Datang dari orang yang belum login. */
 const ATTACK: EventKind[] = ['login_failed', 'code_failed', 'login_blocked', 'mcp_denied', 'probe'];
 const FILTERS: Record<string, EventKind[]> = {
   bad: [...ATTACK, 'ssh_failed', 'host_key_changed'],
   ok: ['login_ok', 'logout', 'ssh_ok'],
-  change: ['twofa_on', 'twofa_off', 'logout_all', 'policy_changed', 'token_created'],
+  change: ['twofa_on', 'twofa_off', 'logout_all', 'policy_changed', 'token_created', 'user_changed', 'password_changed'],
 };
 const list = (kinds: EventKind[]) => kinds.map((k) => `'${k}'`).join(',');
 

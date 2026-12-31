@@ -10,6 +10,8 @@ export interface SSHSessionInfo {
   id: string;
   /** ID login web yang membukanya; INTERNAL untuk tugas latar belakang. */
   owner: string;
+  /** ID akun login web. */
+  user: string;
   host: string;
   port: number;
   username: string;
@@ -199,6 +201,7 @@ export class SSHManager {
     trustFirst?: boolean;
     /** ID login web. Kosong bila login web dimatikan. */
     owner?: string;
+    user?: string;
   }): Promise<{ sessionId: string; sessionInfo: { host: string; port: number; username: string } }> {
     return new Promise((resolve, reject) => {
       const client = new Client();
@@ -226,6 +229,7 @@ export class SSHManager {
           const session: SSHSessionInfo = {
             id: sessionId,
             owner: config.owner ?? INTERNAL,
+            user: config.user ?? '',
             host: config.host,
             port,
             username: config.username,
@@ -428,9 +432,20 @@ export class SSHManager {
     return sessions.get(sessionId)?.owner === owner;
   }
 
-  /** Tutup semua sesi milik satu login, atau semua login bila tanpa `owner`. Tugas latar belakang tidak tersentuh. */
-  static closeOwned(owner?: string) {
-    for (const s of [...sessions.values()]) if (s.owner !== INTERNAL && (owner === undefined || s.owner === owner)) this.closeSession(s.id);
+  /** Tutup semua sesi milik satu login. */
+  static closeOwned(owner: string) {
+    for (const s of [...sessions.values()]) if (s.owner === owner) this.closeSession(s.id);
+  }
+
+  /** Tutup semua sesi milik satu akun, dari semua perangkatnya. */
+  static closeUser(user: string) {
+    for (const s of [...sessions.values()]) if (s.owner !== INTERNAL && s.user === user) this.closeSession(s.id);
+  }
+
+  /** "user@host" untuk log, tanpa memperbarui lastActive. */
+  static labelOf(sessionId: string, owner: string): string {
+    const s = sessions.get(sessionId);
+    return s && s.owner === owner ? `${s.username}@${s.host}` : '';
   }
 
   /** Cek keberadaan sesi tanpa memperbarui lastActive (untuk tugas latar belakang). */

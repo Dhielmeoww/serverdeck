@@ -18,16 +18,14 @@ import type { APIContext } from 'astro';
 import { clientIp, ipBucket } from './client-ip';
 import { storageMode } from './config';
 import { getDb, getSetting, setSetting } from './db';
+import { authenticate, findAccount, isCommonPassword, type Account } from './users';
 
 export const APP_COOKIE = 'sd_app_auth';
 const DEVICE_COOKIE = 'sd_device';
 const DEVICE_DAYS = 365;
 
-/** Nilai contoh dari dokumentasi dan password yang paling sering ditebak. */
-const EXAMPLE_PASSWORDS = new Set([
-  'ganti-password-ini', 'ganti-dengan-password-kuat', 'change-this-password',
-  'password', 'password123', 'admin', 'admin123', 'serverdeck', '12345678', '123456789', '123456', 'qwerty123',
-]);
+/** Nilai contoh dari dokumentasi. */
+const EXAMPLE_PASSWORDS = new Set(['ganti-password-ini', 'ganti-dengan-password-kuat', 'change-this-password', 'password-login-web']);
 const EXAMPLE_SECRETS = new Set(['ganti-string-acak-panjang', 'ganti-dengan-string-acak-panjang', 'string-acak-panjang', 'change-to-a-long-random-string']);
 
 // Saat dev, muat .env ke process.env. Sengaja tidak memakai import.meta.env:
@@ -59,14 +57,14 @@ export function loginEnabled(): boolean {
 export function loginProblem(): 'empty' | 'example' | null {
   if (!loginEnabled()) return null;
   if (!env('SECURITY_USERNAME') || !env('SECURITY_PASSWORD')) return 'empty';
-  return EXAMPLE_PASSWORDS.has(env('SECURITY_PASSWORD')!.trim().toLowerCase()) ? 'example' : null;
+  const password = env('SECURITY_PASSWORD')!.trim().toLowerCase();
+  return EXAMPLE_PASSWORDS.has(password) || isCommonPassword(password) ? 'example' : null;
 }
 export const loginMisconfigured = () => loginProblem() !== null;
 
 /** Kunci enkripsi yang tertulis di dokumentasi bisa dipakai siapa pun untuk membuka file backup. */
 export const exampleSecret = () => EXAMPLE_SECRETS.has((env('SECURITY_SECRET') ?? '').trim());
 export const shortPassword = () => loginEnabled() && (env('SECURITY_PASSWORD') ?? '').length < 12;
-export const loginUser = () => env('SECURITY_USERNAME') ?? '';
 
 /** Password yang salah ketik di kolom username tidak boleh masuk log. */
 export const loggableName = (name: string) => (env('SECURITY_PASSWORD') && name.includes(env('SECURITY_PASSWORD')!) ? '***' : name);
@@ -96,17 +94,10 @@ function safeEqual(a: string, b: string): boolean {
   return timingSafeEqual(ha, hb);
 }
 
-export function checkCredentials(username: string, password: string): boolean {
-  if (loginMisconfigured()) return false;
-  const userOk = safeEqual(username, env('SECURITY_USERNAME') || '');
-  const passOk = safeEqual(password, env('SECURITY_PASSWORD') || '');
-  return userOk && passOk;
-}
-
-export function createToken(username: string): { token: string; maxAge: number } {
+export function createToken(account: Account): { token: string; maxAge: number } {
   const maxAge = Math.round(sessionHours() * 3600);
   const now = Date.now();
-  const payload = b64url(JSON.stringify({ u: username, id: randomBytes(12).toString('hex'), iat: now, exp: now + maxAge * 1000 }));
+  const payload = b64url(JSON.stringify({ u: account.id, id: randomBytes(12).toString('hex'), iat: now, exp: now + maxAge * 1000 }));
   return { token: `${payload}.${sign(payload)}`, maxAge };
 }
 
@@ -115,10 +106,10 @@ export function createToken(username: string): { token: string; maxAge: number }
 const revoked = new Map<string, number>();
 const inDatabase = () => storageMode() === 'database';
 
-function isRevoked(id: string, issuedAt: number): boolean {
+function isRevoked(id: string, issuedAt: number, user: string): boolean {
   if (revoked.has(id)) return true;
   if (!inDatabase()) return false;
-  if (issuedAt <= Number(getSetting('logins_valid_after') ?? 0)) return true;
+  if (issuedAt <= Number(getSetting(`logins_valid_after:${user}`) ?? 0)) return true;
   return Boolean(getDb().prepare('SELECT 1 FROM revoked_logins WHERE id = ?').get(id));
 }
 
@@ -134,12 +125,10 @@ export function revokeToken(token?: string) {
   getDb().prepare('INSERT OR IGNORE INTO revoked_logins (id, expires_at) VALUES (?, ?)').run(data.id, data.exp);
 }
 
-/** Keluarkan semua browser yang sedang login. */
-export const revokeAllTokens = () => setSetting('logins_valid_after', String(Date.now()));
+/** Keluarkan semua browser yang login dengan akun ini. */
+export const revokeLogins = (user: string) => setSetting(`logins_valid_after:${user}`, String(Date.now()));
 
-export const verifyToken = (token?: string): string | null => readToken(token)?.u ?? null;
-
-export function readToken(token?: string): { u: string; id: string; iat: number; exp: number } | null {
+export function readToken(token?: string): { account: Account; id: string; exp: number } | null {
   if (!token || loginMisconfigured()) return null;
   const [payload, signature] = token.split('.');
   if (!payload || !signature) return null;
@@ -151,7 +140,10 @@ export function readToken(token?: string): { u: string; id: string; iat: number;
     const data = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
     if (typeof data.exp !== 'number' || data.exp < Date.now()) return null;
     if (typeof data.u !== 'string' || typeof data.id !== 'string' || typeof data.iat !== 'number') return null;
-    return isRevoked(data.id, data.iat) ? null : data;
+    if (isRevoked(data.id, data.iat, data.u)) return null;
+    // Akun yang dinonaktifkan atau dihapus langsung kehilangan akses.
+    const account = findAccount(data.u);
+    return account && { account, id: data.id, exp: data.exp };
   } catch {
     return null;
   }
@@ -255,6 +247,34 @@ export function recordFailure(key: string): boolean {
 
 export function clearFailures(key: string) {
   attempts.delete(key);
+}
+
+/** Batalkan satu kegagalan yang dicatat lebih dulu. */
+export function forgiveFailure(key: string) {
+  const entry = attempts.get(key);
+  if (!entry) return;
+  entry.count--;
+  entry.until = 0;
+  if (entry.count <= 0) attempts.delete(key);
+}
+
+export const lockMessage = (seconds: number) => `Terlalu banyak percobaan gagal. Coba lagi dalam ${Math.ceil(seconds / 60)} menit.`;
+
+/**
+ * Minta ulang password akun yang sedang login sebelum tindakan peka. Percobaan
+ * dihitung sebelum password diperiksa, supaya tebakan serentak tidak lolos.
+ */
+export async function confirmPassword(context: APIContext, password: string) {
+  const fail = (message: string, status: number) => Object.assign(new Error(message), { status });
+  const account = context.locals.account;
+  if (!account) throw fail('Login aplikasi diperlukan', 401);
+  const key = attemptKey(context);
+  const wait = lockedFor(key);
+  if (wait) throw fail(lockMessage(wait), 429);
+  const locked = recordFailure(key);
+  if ((await authenticate(account.username, password))?.account.id === account.id) return forgiveFailure(key);
+  context.locals.failedLogin?.(locked);
+  throw fail('Password salah.', 403);
 }
 
 setInterval(() => {

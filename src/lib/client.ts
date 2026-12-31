@@ -28,6 +28,11 @@ declare global {
   }
 }
 
+/** Peran akun yang login. Hanya untuk tampilan: izin sebenarnya diperiksa di server. */
+const role = () => document.getElementById('app-container')?.dataset.role;
+export const isAdmin = () => role() === 'admin';
+export const canOperate = () => role() !== 'viewer';
+
 export const toast = (message: string, type: ToastType = 'info', duration?: number) =>
   window.showToast(message, type, duration);
 
