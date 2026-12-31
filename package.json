@@ -6,6 +6,7 @@
     "dev": "astro dev --host",
     "build": "astro build",
     "preview": "astro preview",
+    "i18n": "node src/i18n/extract.mjs",
     "start": "node ./dist/server/entry.mjs",
     "docker:build": "docker build -t yuuto999/serverdeck:local .",
     "docker:publish": "powershell -ExecutionPolicy Bypass -File scripts/publish-docker.ps1"

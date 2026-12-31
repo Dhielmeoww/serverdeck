@@ -12,10 +12,10 @@ export default function HermesComposer() {
     commands={[]}
     models={[]}
     efforts={[]}
-    background="#f1f5f9"
-    color="#334155"
-    menuBackground="#ffffff"
-    sparkColor="#268E6B"
+    background="var(--color-slate-100)"
+    color="var(--color-slate-700)"
+    menuBackground="var(--color-white)"
+    sparkColor="var(--color-chart-2)"
     radius={24}
     busy={busy}
     onSend={requestHermesSend}

@@ -14,10 +14,13 @@ A web app for managing Linux and Windows servers over SSH: files, terminal, pipe
 | **Docker** | Manage containers, images, and volumes. Logs, stats, console, edit, and recreate |
 | **Monitoring** | Checks CPU, RAM, disk, and containers. Sends alerts to Telegram or Discord |
 | **Data Lakehouse** | Installs Trino, Iceberg, dbt, Airflow, and Superset or Metabase on top of your databases |
+| **MCP server** | Lets Claude, Cursor, VS Code, and other MCP clients check and manage your servers |
 | **Hermes Agent** | Install and chat with the [Hermes](https://hermes-agent.nousresearch.com) AI agent on the server |
 | **Storage** | Disk usage per folder, largest files |
+| **Languages** | English, Indonesian, Japanese, Simplified Chinese, and Korean. Follows the browser language until you choose one |
+| **Themes** | System, light, sand, dark, midnight, and black. Saved per browser |
 
-Each browser tab connects to one server. The interface is in Indonesian; button names below are written as they appear on screen.
+Each browser tab connects to one server.
 
 ## Installation
 
@@ -76,7 +79,8 @@ docker compose pull && docker compose up -d
 - Saved passwords are never sent back to the browser, and can only be saved while web login is enabled.
 - `sudo` passwords are never saved.
 - Lakehouse passwords are stored in `~/lakehouse/.env` on the target server, readable only by its owner.
-- Nothing is sent to third parties, except alerts to the Telegram or Discord channels you add.
+- MCP tokens are stored only as a hash.
+- Nothing is sent to third parties, except alerts to the Telegram or Discord channels you add and the results returned to MCP clients you connect.
 
 To back up, copy the `serverdeck-data` folder and keep your `SECURITY_SECRET`.
 
@@ -84,9 +88,9 @@ To back up, copy the `serverdeck-data` folder and keep your `SECURITY_SECRET`.
 
 Requires `STORAGE_MODE=database`, web login, and a connection saved with its password or key. Linux servers only.
 
-1. Open **Monitoring → Pantau server** and choose a saved connection. It is checked every minute.
-2. Open **Tambah channel** to receive alerts:
-   - **Telegram:** create a bot with [@BotFather](https://t.me/BotFather), add it to your group, and send a message there. Paste the token, then press **Cari chat**.
+1. Open **Monitoring → Monitor server** and choose a saved connection. It is checked every minute.
+2. Open **Add channel** to receive alerts:
+   - **Telegram:** create a bot with [@BotFather](https://t.me/BotFather), add it to your group, and send a message there. Paste the token, then press **Find chat**.
    - **Discord:** create a webhook under **Edit Channel → Integrations → Webhooks** and paste its URL.
 3. Change limits with the settings button of each server.
 
@@ -112,14 +116,14 @@ PostgreSQL / MySQL → Trino → Iceberg (Parquet) → dbt → Superset or Metab
 Optional, and not installed with ServerDeck. The target server needs Docker Compose, about 6 GB of free RAM, 20 GB of disk, and 2 CPU cores.
 
 1. Connect to the target server and open **Data Lakehouse**.
-2. Press **Tambah sumber** and choose a detected database container, or enter a host, user, and password. **Hubungkan & cari database** lists the databases you can pick.
-3. For a database behind a bastion, turn on **Lewat jump server** and enter its SSH login.
+2. Press **Add source** and choose a detected database container, or enter a host, user, and password. **Connect & find databases** lists the databases you can pick.
+3. For a database behind a bastion, turn on **Via jump server (SSH)** and enter its SSH login.
 4. Choose the tables, name the source, and save it. Repeat for every database.
-5. Choose the dashboard tool and schedule, then press **Tulis file & pasang**.
+5. Choose the dashboard tool and schedule, then press **Write files & install**.
 
 The first run starts automatically. ServerDeck shows the SSH tunnel command and login for Airflow and the dashboard, which listen on `127.0.0.1` only by default.
 
-**Several databases.** Each source is copied to `raw.<source>_<table>` and is also a Trino catalog, so one query can join different databases. Open it with **Buka SQL**:
+**Several databases.** Each source is copied to `raw.<source>_<table>` and is also a Trino catalog, so one query can join different databases. Open it with **Open SQL**:
 
 ```sql
 SELECT e.name, sum(t.total)
@@ -138,6 +142,50 @@ These queries run on the original databases, which are read-only from Trino. For
 - Files are in `~/lakehouse`. Installing again backs them up to `~/lakehouse/backups` and rewrites the generated `stg_*` and `mart_*_daily` models.
 - PostgreSQL columns of type `time with time zone` are skipped.
 
+## MCP server
+
+Requires `STORAGE_MODE=database`, web login, and a connection saved with its password or key.
+
+1. Open **MCP access → Create token**. Choose the access level and the servers the token may use.
+2. Copy the token. It is shown only once.
+3. Pick your client under **How to connect** and copy the generated configuration.
+
+For Claude Code:
+
+```bash
+claude mcp add --transport http serverdeck https://YOUR-DOMAIN/mcp \
+  --header "Authorization: Bearer YOUR-TOKEN"
+```
+
+Cursor (`~/.cursor/mcp.json`):
+
+```json
+{
+  "mcpServers": {
+    "serverdeck": {
+      "url": "https://YOUR-DOMAIN/mcp",
+      "headers": { "Authorization": "Bearer YOUR-TOKEN" }
+    }
+  }
+}
+```
+
+The page also generates the configuration for Claude Desktop and VS Code. Clients that only support OAuth, such as custom connectors on claude.ai, cannot connect.
+
+Then ask, for example: *"Which container uses the most CPU on my production server?"*
+
+| Access level | Tools |
+|---|---|
+| **Read** | `list_servers`, `server_status`, `list_incidents`, `list_containers`, `container_logs` |
+| **Manage containers** | The above, plus `container_action`: start, stop, restart |
+| **Full** | The above, plus `list_directory`, `read_file`, `write_file`, `run_command` |
+
+- **Full** can run any command as the saved SSH user. Use it only with clients that ask before each call.
+- `server_status` works on Linux servers, and `list_incidents` on monitored servers.
+- Emails, long numbers, and passwords are masked in `container_logs`, but not in files or command output.
+- Use HTTPS outside your own network, since the token is sent with every request.
+- **Recent calls** lists the latest calls. Delete a token there to revoke it immediately.
+
 ## Development
 
 Requires Node.js 22.13 or newer.
@@ -148,3 +196,7 @@ npm run dev                     # http://localhost:3000
 npx astro check                 # type check
 npm run build && npm start
 ```
+
+### Translations
+
+UI text is written in Indonesian in the source code and translated by `src/i18n/<language>.json`. After changing UI text, run `npm run i18n` to list missing translations. Telegram and Discord alerts are sent in Indonesian.

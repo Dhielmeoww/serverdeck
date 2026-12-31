@@ -81,7 +81,7 @@ import Icon from './Icon.astro';
   function tone(percent: number) {
     if (percent >= 90) return { label: 'Kritis', fill: '#d03b3b', track: 'bg-red-100', badge: 'badge-red', icon: ICON.alert };
     if (percent >= 75) return { label: 'Hampir penuh', fill: '#fab219', track: 'bg-amber-100', badge: 'badge-amber', icon: ICON.alert };
-    return { label: 'Normal', fill: '#1B7A5C', track: 'bg-brand-100', badge: 'badge-green', icon: ICON.check };
+    return { label: 'Normal', fill: 'var(--color-chart)', track: 'bg-brand-100', badge: 'badge-green', icon: ICON.check };
   }
 
   const pct = (part: number, whole: number) => (whole ? (part / whole) * 100 : 0);
@@ -197,7 +197,7 @@ import Icon from './Icon.astro';
   function barRow(opts: { name: string; size: number; total: number; max: number; path?: string; muted?: boolean; drill?: boolean }) {
     const share = pct(opts.size, opts.total);
     const width = Math.max(0.5, pct(opts.size, opts.max));
-    const fill = opts.muted ? '#94a3b8' : '#268E6B';
+    const fill = opts.muted ? 'var(--color-slate-400)' : 'var(--color-chart-2)';
     const nameHtml = opts.drill && opts.path
       ? `<button type="button" data-scan="${escapeHtml(opts.path)}" class="truncate text-left font-medium text-slate-800 hover:text-brand-700">${escapeHtml(opts.name)}</button>`
       : `<span class="truncate ${opts.muted ? 'text-slate-500' : 'font-medium text-slate-800'}">${escapeHtml(opts.name)}</span>`;
@@ -206,7 +206,7 @@ import Icon from './Icon.astro';
       : '<span class="size-7"></span>';
 
     return `
-      <div class="group grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 rounded-lg px-2 py-1.5 hover:bg-slate-50 sm:grid-cols-[minmax(0,14rem)_minmax(0,1fr)_auto]" title="${escapeHtml(opts.name)}: ${opts.size.toLocaleString('id-ID')} byte (${pctText(share)})">
+      <div class="group grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 rounded-lg px-2 py-1.5 hover:bg-slate-50 sm:grid-cols-[minmax(0,14rem)_minmax(0,1fr)_auto]" title="${escapeHtml(opts.name)}: ${opts.size.toLocaleString(document.documentElement.lang)} byte (${pctText(share)})">
         <div class="flex min-w-0 items-center gap-2 text-[13px]">
           ${svg(opts.muted ? ICON.file : ICON.folder, `size-4 shrink-0 ${opts.muted ? 'text-slate-400' : 'text-amber-500'}`)}
           ${nameHtml}
@@ -300,7 +300,7 @@ import Icon from './Icon.astro';
           const dir = f.path.slice(0, f.path.lastIndexOf('/')) || '/';
           const name = f.path.slice(f.path.lastIndexOf('/') + 1);
           return `
-            <div class="group rounded-lg px-2 py-1.5 hover:bg-slate-50" title="${escapeHtml(f.path)}: ${f.size.toLocaleString('id-ID')} byte">
+            <div class="group rounded-lg px-2 py-1.5 hover:bg-slate-50" title="${escapeHtml(f.path)}: ${f.size.toLocaleString(document.documentElement.lang)} byte">
               <div class="flex items-center gap-2">
                 <div class="min-w-0 flex-1">
                   <p class="truncate text-[13px] font-medium text-slate-800">${escapeHtml(name)}</p>
@@ -309,7 +309,7 @@ import Icon from './Icon.astro';
                 <span class="text-[12.5px] font-semibold tabular-nums text-slate-800">${formatBytes(f.size)}</span>
                 <button type="button" data-open="${escapeHtml(dir)}" class="icon-btn size-7 lg:opacity-0 lg:group-hover:opacity-100" title="Buka folder" aria-label="Buka folder">${svg(ICON.external, 'size-3.5')}</button>
               </div>
-              <div class="mt-1 h-1.5"><div class="h-full rounded-r-[4px]" style="width:${Math.max(1, pct(f.size, max)).toFixed(2)}%;background:#268E6B"></div></div>
+              <div class="mt-1 h-1.5"><div class="h-full rounded-r-[4px]" style="width:${Math.max(1, pct(f.size, max)).toFixed(2)}%;background:var(--color-chart-2)"></div></div>
             </div>`;
         })
         .join('')}</div>`;

@@ -16,9 +16,76 @@ const { title = 'ServerDeck' } = Astro.props;
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231B7A5C' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><polyline points='4 17 10 11 4 5'></polyline><line x1='12' y1='19' x2='20' y2='19'></line></svg>" />
     <meta name="generator" content={Astro.generator} />
     <title>{title}</title>
+    <!-- Dijalankan sebelum halaman digambar, supaya tidak berkedip putih. -->
+    <script is:inline>
+      (() => {
+        const KEY = 'serverdeck.theme';
+        const LIGHT = ['light', 'sand'];
+        const THEMES = [...LIGHT, 'dark', 'midnight', 'black'];
+        const system = matchMedia('(prefers-color-scheme: dark)');
+        let choice = null;
+        try { choice = localStorage.getItem(KEY); } catch {}
+
+        const apply = () => {
+          const theme = THEMES.includes(choice) ? choice : system.matches ? 'dark' : 'light';
+          const root = document.documentElement;
+          root.dataset.theme = theme;
+          root.dataset.mode = LIGHT.includes(theme) ? 'light' : 'dark';
+          const active = THEMES.includes(choice) ? choice : 'system';
+          document.querySelectorAll('[data-set-theme]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.setTheme === active)));
+          window.dispatchEvent(new Event('app:theme'));
+        };
+        // Bahasa: pilihan tersimpan, lalu bahasa browser, lalu Inggris.
+        const LANG_KEY = 'serverdeck.lang';
+        const LANGS = ['id', 'en', 'ja', 'zh', 'ko'];
+        const applyLang = (lang) => {
+          document.documentElement.lang = lang;
+          document.querySelectorAll('[data-set-lang]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.setLang === lang)));
+          window.dispatchEvent(new Event('app:lang'));
+        };
+        let lang = null;
+        try { lang = localStorage.getItem(LANG_KEY); } catch {}
+        if (!LANGS.includes(lang)) lang = navigator.languages.map((l) => l.slice(0, 2).toLowerCase()).find((l) => LANGS.includes(l)) || 'en';
+        document.documentElement.lang = lang;
+        if (lang !== 'id') {
+          // Tahan tampilan sampai kamus siap, paling lama 2,5 detik.
+          document.documentElement.classList.add('i18n-loading');
+          setTimeout(() => document.documentElement.classList.remove('i18n-loading'), 2500);
+        }
+        document.addEventListener('DOMContentLoaded', () => document.querySelectorAll('[data-set-lang]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.setLang === lang))));
+
+        apply();
+        system.addEventListener('change', apply);
+        document.addEventListener('DOMContentLoaded', apply);
+        // Tab lain ikut berganti.
+        window.addEventListener('storage', (e) => { if (e.key === KEY) { choice = e.newValue; apply(); }
+          if (e.key === LANG_KEY && LANGS.includes(e.newValue)) applyLang(e.newValue); });
+        document.addEventListener('click', (e) => {
+          const button = e.target.closest('[data-set-theme]');
+          const language = e.target.closest('[data-set-lang]');
+          if (language) {
+            try { localStorage.setItem(LANG_KEY, language.dataset.setLang); } catch {}
+            applyLang(language.dataset.setLang);
+          }
+          if (button) {
+            choice = button.dataset.setTheme;
+            try { localStorage.setItem(KEY, choice); } catch {}
+            apply();
+          }
+          document.querySelectorAll('.menu-picker[open]').forEach((d) => { if (button || language || !d.contains(e.target)) d.open = false; });
+        });
+        document.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape') document.querySelectorAll('.menu-picker[open]').forEach((d) => { d.open = false; d.querySelector('summary').focus(); });
+        });
+      })();
+    </script>
   </head>
   <body class="min-h-screen selection:bg-brand-100 selection:text-brand-900">
     <slot />
+
+    <script>
+      import '../lib/i18n';
+    </script>
 
     <div id="toast-container"></div>
 

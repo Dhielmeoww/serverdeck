@@ -17,7 +17,68 @@
   --color-brand-700: #17624C;
   --color-brand-800: #154F3F;
   --color-brand-900: #123F34;
+
+  /* Isian tombol dan teks di atasnya: tetap pekat di semua tema. */
+  --color-on-accent: #ffffff;
+  --color-brand-fill: #1B7A5C;
+  --color-brand-fill-hover: #17624C;
+  --color-red-fill: #dc2626;
+  --color-red-fill-hover: #b91c1c;
+  --color-accent-end: #0f766e;
+  --color-chart: #1B7A5C;
+  --color-chart-2: #268E6B;
 }
+
+/* Tema. Semua komponen memakai skala slate/brand, jadi tema cukup mengganti
+   skalanya. Di tema gelap skala slate dibalik: 50 paling gelap, 900 paling terang.
+   Atribut dipasang di <html> oleh Layout.astro. */
+@layer theme {
+  [data-theme='sand'] {
+    --color-white: #fffdf8;
+    --color-slate-50: #faf6ee; --color-slate-100: #f3ecdf; --color-slate-200: #e6dbc8; --color-slate-300: #d3c4ab; --color-slate-400: #7d6f5a;
+    --color-slate-500: #6f6350; --color-slate-600: #574d3d; --color-slate-700: #443b2e; --color-slate-800: #2f281f; --color-slate-900: #1f1a13; --color-slate-950: #1f1a13;
+  }
+  [data-mode='dark'] {
+    color-scheme: dark;
+    --color-white: #10171a;
+    --color-slate-50: #161f23; --color-slate-100: #1d282d; --color-slate-200: #2a383e; --color-slate-300: #3d4e55; --color-slate-400: #82959c;
+    --color-slate-500: #9aabb1; --color-slate-600: #b4c2c7; --color-slate-700: #cbd6da; --color-slate-800: #dfe7ea; --color-slate-900: #f1f5f6; --color-slate-950: #090e10;
+    --color-brand-50: #10291f; --color-brand-100: #15382b; --color-brand-200: #1c4d3b; --color-brand-300: #2a7358; --color-brand-400: #45a882;
+    --color-brand-500: #45a882; --color-brand-600: #4fbf93; --color-brand-700: #74d0ab; --color-brand-800: #9be0c5; --color-brand-900: #c5efdf;
+    --color-chart: #45a882; --color-chart-2: #45a882;
+    --color-emerald-50: #0e2a20; --color-emerald-100: #123a2b; --color-emerald-600: #34d399; --color-emerald-700: #6ee7b7;
+    --color-red-50: #321618; --color-red-100: #4a1e21; --color-red-600: #f87171; --color-red-700: #fca5a5; --color-red-800: #fecaca;
+    --color-amber-50: #2e2210; --color-amber-100: #463314; --color-amber-600: #fbbf24; --color-amber-700: #fcd34d; --color-amber-800: #fde68a;
+    --color-violet-50: #241c3d; --color-violet-100: #33275a; --color-violet-700: #c4b5fd;
+    --color-sky-50: #0d2636; --color-sky-700: #7dd3fc;
+  }
+  [data-theme='midnight'] {
+    --color-white: #0f1629;
+    --color-slate-50: #151d33; --color-slate-100: #1c2640; --color-slate-200: #2a3655; --color-slate-300: #3f4d72; --color-slate-400: #8290b5;
+    --color-slate-500: #9daacb; --color-slate-600: #b8c3de; --color-slate-700: #cfd7ea; --color-slate-800: #e2e7f3; --color-slate-900: #f3f5fb; --color-slate-950: #080c19;
+    --color-brand-50: #14244a; --color-brand-100: #1a2f60; --color-brand-200: #234182; --color-brand-300: #3259ad; --color-brand-400: #5b8def;
+    --color-brand-500: #6d9cf5; --color-brand-600: #8bb0fa; --color-brand-700: #a9c5fc; --color-brand-800: #c8dafe; --color-brand-900: #e1ebff;
+    --color-brand-fill: #2f62d9; --color-brand-fill-hover: #2553bd; --color-accent-end: #6d4fe0; --color-chart: #6d9cf5; --color-chart-2: #6d9cf5;
+  }
+  [data-theme='black'] {
+    --color-white: #000000;
+    --color-slate-50: #0b0b0b; --color-slate-100: #161616; --color-slate-200: #262626; --color-slate-300: #404040; --color-slate-400: #8a8a8a;
+    --color-slate-500: #a3a3a3; --color-slate-600: #bdbdbd; --color-slate-700: #d4d4d4; --color-slate-800: #e5e5e5; --color-slate-900: #fafafa; --color-slate-950: #0d0d0d;
+  }
+}
+
+/* Blok kode dan terminal selalu gelap: di dalamnya skala slate tidak dibalik. */
+:is([data-mode='dark'], [data-theme='sand']) .bg-slate-950 {
+  --color-slate-100: #f1f5f9; --color-slate-200: #e2e8f0; --color-slate-300: #cbd5e1; --color-slate-400: #94a3b8;
+  --color-slate-500: #94a3b8; --color-slate-600: #64748b; --color-slate-700: #334155; --color-slate-800: #1e293b; --color-slate-900: #0f172a;
+}
+[data-mode='dark'] :is(.bg-slate-900, .bg-slate-900\/80) { background-color: var(--color-slate-300); }
+[data-mode='dark'] :is(.dialog-backdrop, #sidebar-backdrop) { background-color: rgb(0 0 0 / 0.6); }
+
+html.i18n-loading body { visibility: hidden; }
+:is(html, [data-set-lang]):lang(ja) { --font-sans: "Inter", "Hiragino Sans", "Yu Gothic UI", "Noto Sans JP", sans-serif; }
+:is(html, [data-set-lang]):lang(zh) { --font-sans: "Inter", "PingFang SC", "Microsoft YaHei UI", "Noto Sans SC", sans-serif; }
+:is(html, [data-set-lang]):lang(ko) { --font-sans: "Inter", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif; }
 
 @layer base {
   /* Ruang scrollbar selalu disediakan, supaya isi tidak bergeser. */
@@ -39,13 +100,13 @@
 @layer components {
   /* whitespace-nowrap: label tombol tidak patah jadi dua baris di layar sempit. */
   .btn-primary {
-    @apply inline-flex h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-brand-600 px-3.5 text-[13px] font-semibold text-white transition hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-60;
+    @apply inline-flex h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-brand-fill px-3.5 text-[13px] font-semibold text-on-accent transition hover:bg-brand-fill-hover disabled:cursor-not-allowed disabled:opacity-60;
   }
   .btn-secondary {
     @apply inline-flex h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3.5 text-[13px] font-medium text-slate-700 transition hover:bg-slate-50 disabled:opacity-60;
   }
   .btn-danger {
-    @apply inline-flex h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-red-600 px-3.5 text-[13px] font-semibold text-white transition hover:bg-red-700 disabled:opacity-60;
+    @apply inline-flex h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-red-fill px-3.5 text-[13px] font-semibold text-on-accent transition hover:bg-red-fill-hover disabled:opacity-60;
   }
   .icon-btn {
     @apply inline-flex size-8 shrink-0 items-center justify-center rounded-lg text-slate-500 transition hover:bg-slate-100 hover:text-slate-800 disabled:cursor-not-allowed disabled:opacity-40;
@@ -118,8 +179,8 @@
 /* Scrollbar tipis */
 ::-webkit-scrollbar { width: 8px; height: 8px; }
 ::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: #e2e8f0; border-radius: 8px; }
-::-webkit-scrollbar-thumb:hover { background: #cbd5e1; }
+::-webkit-scrollbar-thumb { background: var(--color-slate-200); border-radius: 8px; }
+::-webkit-scrollbar-thumb:hover { background: var(--color-slate-300); }
 
 .no-scrollbar::-webkit-scrollbar { display: none; }
 .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
@@ -156,10 +217,10 @@
   min-width: 260px;
   max-width: 380px;
   padding: 10px 14px;
-  background: #ffffff;
-  border: 1px solid #e2e8f0;
+  background: var(--color-white);
+  border: 1px solid var(--color-slate-200);
   border-radius: 10px;
-  color: #334155;
+  color: var(--color-slate-700);
   font-size: 13px;
   box-shadow: 0 10px 30px -12px rgba(15, 23, 42, 0.25);
   transform: translateY(-8px);

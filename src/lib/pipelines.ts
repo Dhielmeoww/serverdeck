@@ -80,7 +80,7 @@ export const STEP_TYPES: Record<StepType, { label: string; description: string; 
     label: 'Command',
     description: 'Jalankan perintah shell. Gagal bila exit code bukan 0.',
     icon: 'terminal',
-    tone: 'bg-slate-900 text-white',
+    tone: 'bg-slate-900 text-on-accent',
   },
   condition: {
     label: 'Kondisi (IF)',

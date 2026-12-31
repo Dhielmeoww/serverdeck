@@ -6,8 +6,9 @@ import { startMonitor } from './lib/monitor/engine';
 startMonitor();
 
 // Boleh diakses tanpa login aplikasi.
+// /mcp memeriksa token Bearer miliknya sendiri (src/pages/mcp.ts).
 // Logout publik: hanya menghapus cookie milik pemanggil, tetap berguna saat login sudah kedaluwarsa.
-const PUBLIC_PATHS = new Set(['/login', '/api/app-auth/login', '/api/app-auth/logout', '/api/health']);
+const PUBLIC_PATHS = new Set(['/login', '/api/app-auth/login', '/api/app-auth/logout', '/api/health', '/mcp']);
 
 /**
  * Gerbang login aplikasi. Aktif hanya bila SECURITY_ENABLELOGIN=true; saat

@@ -25,6 +25,7 @@ export interface SSHSessionInfo {
 }
 
 export interface ExecOptions {
+  maxOutput?: number;
   timeoutMs?: number;
   /** Folder kerja dalam format path SFTP; diterjemahkan sesuai shell server. */
   cwd?: string;
@@ -364,7 +365,7 @@ export class SSHManager {
     const body = track ? withCwdReport(session.shell, command) : command;
     const wrapped = this.buildCommand(session, body, options);
     const stdin = session.platform === 'unix' && options.sudo === 'password' ? `${options.sudoPassword ?? ''}\n` : undefined;
-    const res = await this.execCommand(sessionId, wrapped, options.timeoutMs ?? 0, stdin);
+    const res = await this.execCommand(sessionId, wrapped, options.timeoutMs ?? 0, stdin, options.maxOutput);
     if (!track) return res;
     const { stdout, cwd } = extractCwd(res.stdout, session.shell);
     return { ...res, stdout, cwd };
@@ -660,6 +661,8 @@ export class SSHManager {
     command: string,
     timeoutMs = 0,
     stdin?: string,
+    /** Buang keluaran setelah sekian karakter, supaya perintah yang cerewet tidak menghabiskan memori. */
+    maxOutput = Infinity,
   ): Promise<{ stdout: string; stderr: string; exitCode: number; timedOut?: boolean }> {
     const session = this.getSession(sessionId);
     if (!session) {
@@ -693,11 +696,11 @@ export class SSHManager {
         });
 
         stream.on('data', (data: Buffer) => {
-          stdout += data.toString('utf8');
+          if (stdout.length < maxOutput) stdout += data.toString('utf8');
         });
 
         stream.stderr.on('data', (data: Buffer) => {
-          stderr += data.toString('utf8');
+          if (stderr.length < maxOutput) stderr += data.toString('utf8');
         });
 
         stream.on('error', (streamErr: any) => {

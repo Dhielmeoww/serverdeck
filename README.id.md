@@ -14,8 +14,11 @@ Aplikasi web untuk mengelola server Linux dan Windows lewat SSH: file, terminal,
 | **Docker** | Kelola container, image, dan volume. Log, statistik, konsol, edit, dan recreate |
 | **Monitoring** | Memeriksa CPU, RAM, disk, dan container. Alert ke Telegram atau Discord |
 | **Data Lakehouse** | Memasang Trino, Iceberg, dbt, Airflow, dan Superset atau Metabase di atas database yang ada |
+| **Server MCP** | Claude, Cursor, VS Code, dan klien MCP lain bisa memeriksa dan mengelola servermu |
 | **Hermes Agent** | Pasang dan chat dengan agent AI [Hermes](https://hermes-agent.nousresearch.com) di server |
 | **Storage** | Pemakaian disk per folder, file terbesar |
+| **Bahasa** | Indonesia, Inggris, Jepang, Mandarin, dan Korea. Mengikuti bahasa browser sampai kamu memilih sendiri |
+| **Tema** | Ikuti sistem, terang, pasir, gelap, malam, dan hitam. Tersimpan per browser |
 
 Satu tab browser terhubung ke satu server.
 
@@ -61,7 +64,8 @@ Daftar variabel konfigurasi ada di [README bahasa Inggris](README.md#configurati
 - Password tersimpan tidak pernah dikirim kembali ke browser, dan hanya bisa disimpan bila login web aktif.
 - Password `sudo` tidak pernah disimpan.
 - Password lakehouse ada di `~/lakehouse/.env` di server tujuan, hanya bisa dibaca pemiliknya.
-- Tidak ada data yang dikirim ke pihak ketiga, kecuali alert ke channel Telegram atau Discord yang kamu tambahkan.
+- Token MCP hanya disimpan dalam bentuk hash.
+- Tidak ada data yang dikirim ke pihak ketiga, kecuali alert ke channel Telegram atau Discord yang kamu tambahkan dan hasil yang diminta klien MCP yang kamu hubungkan.
 
 Untuk cadangan, salin folder `serverdeck-data` dan simpan nilai `SECURITY_SECRET`.
 
@@ -86,3 +90,30 @@ Opsional, tidak ikut terpasang bersama ServerDeck. Server tujuan butuh Docker Co
 5. Pilih alat dashboard dan jadwal, lalu **Tulis file & pasang**.
 
 Contoh query lintas database dan catatan lainnya ada di [README bahasa Inggris](README.md#data-lakehouse).
+
+## Server MCP
+
+Membutuhkan `STORAGE_MODE=database`, login web, dan koneksi yang disimpan beserta password atau key-nya.
+
+1. **Akses MCP → Buat token**, pilih tingkat akses dan server yang boleh dipakai.
+2. Salin token. Token hanya ditampilkan sekali.
+3. Pilih klien di **Cara menghubungkan**, lalu salin konfigurasinya. Untuk Claude Code:
+
+```bash
+claude mcp add --transport http serverdeck https://DOMAIN-KAMU/mcp \
+  --header "Authorization: Bearer TOKEN-KAMU"
+```
+
+Lalu tanyakan, misalnya: *"Container mana yang paling banyak memakai CPU di server produksi?"*
+
+| Tingkat akses | Yang bisa dilakukan |
+|---|---|
+| **Baca** | Status server, insiden, daftar dan log container |
+| **Kelola container** | Ditambah start, stop, dan restart container |
+| **Penuh** | Ditambah baca/tulis file dan menjalankan perintah apa pun sebagai user SSH |
+
+- Pakai **Penuh** hanya dengan klien yang meminta izin sebelum setiap pemanggilan.
+- Email, angka panjang, dan password disamarkan di log container, tetapi tidak di isi file atau keluaran perintah.
+- Gunakan HTTPS di luar jaringanmu sendiri, karena token ikut dikirim di setiap permintaan.
+- Pemanggilan terakhir tercatat di halaman yang sama. Hapus token di sana untuk mencabutnya.
+- Klien yang hanya mendukung OAuth, seperti custom connector di claude.ai, belum bisa terhubung.

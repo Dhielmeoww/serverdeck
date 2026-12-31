@@ -1,0 +1,25 @@
+---
+/** Pemilih tema. Boleh dipasang beberapa kali di satu halaman; logikanya ada di Layout.astro. */
+import Icon from './Icon.astro';
+
+const themes = [
+  { id: 'system', label: 'Ikuti sistem', dots: ['#ffffff', '#10171a'] },
+  { id: 'light', label: 'Terang', dots: ['#ffffff', '#1B7A5C'] },
+  { id: 'sand', label: 'Pasir', dots: ['#f3ecdf', '#1B7A5C'] },
+  { id: 'dark', label: 'Gelap', dots: ['#10171a', '#4fbf93'] },
+  { id: 'midnight', label: 'Malam', dots: ['#0f1629', '#6d9cf5'] },
+  { id: 'black', label: 'Hitam', dots: ['#000000', '#4fbf93'] },
+];
+---
+
+<details class="menu-picker theme-picker relative">
+  <summary class="icon-btn size-9 cursor-pointer list-none [&::-webkit-details-marker]:hidden" title="Tema" aria-label="Pilih tema"><Icon name="palette" size={18} /></summary>
+  <div class="absolute right-0 top-11 z-50 w-44 rounded-xl border border-slate-200 bg-white p-1 shadow-lg">
+    {themes.map((t) => (
+      <button type="button" data-set-theme={t.id} aria-pressed="false" class="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] text-slate-700 hover:bg-slate-100 aria-pressed:bg-brand-50 aria-pressed:font-semibold aria-pressed:text-brand-700">
+        <span class="size-4 shrink-0 rounded-full border border-slate-300" style={`background:linear-gradient(135deg, ${t.dots[0]} 50%, ${t.dots[1]} 50%)`}></span>
+        {t.label}
+      </button>
+    ))}
+  </div>
+</details>

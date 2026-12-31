@@ -91,7 +91,7 @@ SELECT name FROM pipelines;
           <div>
             <p class="text-[13px] font-medium text-slate-800">3. Yang terenkripsi</p>
             <p class="mt-2 text-[12.5px] leading-relaxed text-slate-600">
-              Kolom <code class="font-mono">secret_enc</code>, <code class="font-mono">passphrase_enc</code>, dan <code class="font-mono">variables_enc</code>
+              Kolom <code class="font-mono">secret_enc</code>, <code class="font-mono">passphrase_enc</code>, dan <code class="font-mono">variables_enc</code>{' '}
               berisi data terenkripsi AES-256-GCM. Tanpa kunci (<code class="font-mono">SECURITY_SECRET</code>), isinya tidak bisa dibaca, termasuk dari file backup.
             </p>
           </div>
@@ -168,7 +168,7 @@ SELECT name FROM pipelines;
             <tr data-id="${escapeHtml(c.id)}" class="border-b border-slate-100 last:border-0 hover:bg-slate-50/70">
               <td class="px-4 py-2.5">
                 <p class="font-mono text-[12.5px] font-medium text-slate-900">${escapeHtml(c.username)}@${escapeHtml(c.host)}:${c.port}</p>
-                ${c.name ? `<p class="text-[11.5px] text-slate-400">${escapeHtml(c.name)}</p>` : ''}
+                ${c.name ? `<p translate="no" class="text-[11.5px] text-slate-400">${escapeHtml(c.name)}</p>` : ''}
               </td>
               <td class="px-4 py-2.5">${c.hasSecret
                 ? `<span class="badge badge-green">${svg(ICON.check, 'size-3', 2.4)}${c.authType === 'key' ? 'Private key' : 'Password'} tersimpan</span>`

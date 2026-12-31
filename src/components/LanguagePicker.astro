@@ -1,0 +1,21 @@
+---
+/** Pemilih bahasa. Logikanya ada di Layout.astro dan lib/i18n.ts. */
+import Icon from './Icon.astro';
+
+const languages = [
+  { id: 'id', label: 'Bahasa Indonesia' },
+  { id: 'en', label: 'English' },
+  { id: 'ja', label: '日本語' },
+  { id: 'zh', label: '简体中文' },
+  { id: 'ko', label: '한국어' },
+];
+---
+
+<details class="menu-picker relative">
+  <summary class="icon-btn size-9 cursor-pointer list-none [&::-webkit-details-marker]:hidden" title="Bahasa" aria-label="Pilih bahasa"><Icon name="globe" size={18} /></summary>
+  <div translate="no" class="absolute right-0 top-11 z-50 w-44 rounded-xl border border-slate-200 bg-white p-1 shadow-lg">
+    {languages.map((l) => (
+      <button type="button" lang={l.id} data-set-lang={l.id} aria-pressed="false" class="flex w-full items-center rounded-lg px-2.5 py-2 text-left text-[13px] text-slate-700 hover:bg-slate-100 aria-pressed:bg-brand-50 aria-pressed:font-semibold aria-pressed:text-brand-700">{l.label}</button>
+    ))}
+  </div>
+</details>

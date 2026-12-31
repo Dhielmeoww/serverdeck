@@ -37,12 +37,12 @@ function chart(id: string, title: string, samples: Sample[], key: 'cpu' | 'mem',
       </div>
       <div class="relative mt-3" data-chart="${id}">
         <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" class="h-24 w-full overflow-visible">
-          <line x1="0" y1="${y(max / 2)}" x2="${W}" y2="${y(max / 2)}" stroke="#f1f5f9" stroke-width="1" vector-effect="non-scaling-stroke" />
-          <path d="${area}" fill="${color}" fill-opacity="0.12" />
-          <path d="${line}" fill="none" stroke="${color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke" />
-          <line data-cursor x1="0" y1="0" x2="0" y2="${H}" stroke="#94a3b8" stroke-width="1" vector-effect="non-scaling-stroke" visibility="hidden" />
+          <line x1="0" y1="${y(max / 2)}" x2="${W}" y2="${y(max / 2)}" style="stroke:var(--color-slate-100)" stroke-width="1" vector-effect="non-scaling-stroke" />
+          <path d="${area}" style="fill:${color}" fill-opacity="0.12" />
+          <path d="${line}" fill="none" style="stroke:${color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke" />
+          <line data-cursor x1="0" y1="0" x2="0" y2="${H}" style="stroke:var(--color-slate-400)" stroke-width="1" vector-effect="non-scaling-stroke" visibility="hidden" />
         </svg>
-        <div data-tip class="pointer-events-none absolute -top-8 hidden -translate-x-1/2 whitespace-nowrap rounded-md bg-slate-900 px-2 py-1 text-[11px] font-medium text-white"></div>
+        <div data-tip class="pointer-events-none absolute -top-8 hidden -translate-x-1/2 whitespace-nowrap rounded-md bg-slate-900 px-2 py-1 text-[11px] font-medium text-on-accent"></div>
         <div class="mt-1 flex justify-between text-[10.5px] text-slate-400"><span>${Math.round((HISTORY * INTERVAL_MS) / 60000)} menit lalu</span><span>sekarang</span></div>
       </div>
     </div>`;
@@ -75,7 +75,7 @@ function bindHover(root: HTMLElement, samples: Sample[]) {
       cursor.setAttribute('x1', String(px));
       cursor.setAttribute('x2', String(px));
       cursor.setAttribute('visibility', 'visible');
-      tip.textContent = `${s[key].toFixed(1)}% · ${new Date(s.at).toLocaleTimeString('id-ID')}`;
+      tip.textContent = `${s[key].toFixed(1)}% · ${new Date(s.at).toLocaleTimeString(document.documentElement.lang)}`;
       tip.style.left = `${((index + offset) / (HISTORY - 1)) * 100}%`;
       tip.classList.remove('hidden');
     });
@@ -112,8 +112,8 @@ export function startStats(containerId: string, root: HTMLElement, running: bool
         ${tile('Proses (PIDs)', r.PIDs || '0')}
       </div>
       <div class="grid gap-4 lg:grid-cols-2">
-        ${chart('cpu', 'CPU', samples, 'cpu', Math.max(100, ...samples.map((x) => x.cpu)), '#1B7A5C')}
-        ${chart('mem', 'Memori', samples, 'mem', 100, '#268E6B')}
+        ${chart('cpu', 'CPU', samples, 'cpu', Math.max(100, ...samples.map((x) => x.cpu)), 'var(--color-chart)')}
+        ${chart('mem', 'Memori', samples, 'mem', 100, 'var(--color-chart-2)')}
       </div>
       <p class="mt-3 text-[11.5px] text-slate-400">Diperbarui tiap ${INTERVAL_MS / 1000} detik selama tab ini terbuka. CPU bisa melebihi 100% pada container multi-core.</p>`;
     bindHover(root, samples);

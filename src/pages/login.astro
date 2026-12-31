@@ -1,8 +1,7 @@
 ---
 import Layout from '../layouts/Layout.astro';
 import Icon from '../components/Icon.astro';
-import LoginBackdrop from '../components/reactbits/LoginBackdrop';
-import HeadingBlur from '../components/reactbits/HeadingBlur';
+import LoginShell from '../components/LoginShell.astro';
 import { loginMisconfigured } from '../lib/app-auth';
 
 export const prerender = false;
@@ -11,22 +10,12 @@ const misconfigured = loginMisconfigured();
 ---
 
 <Layout title="Masuk · ServerDeck">
-  <div class="relative flex min-h-screen items-center justify-center overflow-hidden bg-slate-50 px-4 py-10">
-    <LoginBackdrop client:idle />
-    <div class="relative w-full max-w-sm">
-      <div class="mb-8 text-center">
-        <span class="mx-auto mb-5 inline-flex size-12 items-center justify-center rounded-xl bg-brand-600 text-white">
-          <Icon name="lock" size={22} stroke={2} />
-        </span>
-        <div role="heading" aria-level="1"><HeadingBlur client:load text="Masuk ke ServerDeck" className="text-[22px] font-bold text-slate-900" /></div>
-        <p class="mt-1 text-[13px] text-slate-500">Login aplikasi dulu, setelah itu hubungkan server SSH.</p>
-      </div>
-
-      <form id="app-login-form" class="space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+  <LoginShell title="Masuk" subtitle="Setelah ini, hubungkan server SSH-mu.">
+      <form id="app-login-form" class="space-y-5">
         <div id="app-login-error" class:list={['gap-2.5 rounded-lg border border-red-100 bg-red-50 px-3 py-2.5 text-[13px] text-red-700', misconfigured ? 'flex' : 'hidden']}>
           {misconfigured && (
             <span>
-              Login aktif (<code class="font-mono">SECURITY_ENABLELOGIN=true</code>) tetapi
+              Login aktif (<code class="font-mono">SECURITY_ENABLELOGIN=true</code>) tetapi{' '}
               <code class="font-mono">SECURITY_USERNAME</code> / <code class="font-mono">SECURITY_PASSWORD</code> belum diatur.
               Isi di environment Docker lalu restart container.
             </span>
@@ -35,30 +24,29 @@ const misconfigured = loginMisconfigured();
 
         <div>
           <label for="app-username" class="field-label">Username</label>
-          <input id="app-username" type="text" required autocomplete="username" class="field-input h-10 text-sm" disabled={misconfigured} />
+          <input id="app-username" type="text" required autocomplete="username" class="field-input h-11 text-sm" disabled={misconfigured} />
         </div>
 
         <div>
           <label for="app-password" class="field-label">Password</label>
           <div class="relative">
-            <input id="app-password" type="password" required autocomplete="current-password" class="field-input h-10 pr-10 text-sm" disabled={misconfigured} />
+            <input id="app-password" type="password" required autocomplete="current-password" class="field-input h-11 pr-10 text-sm" disabled={misconfigured} />
             <button type="button" id="app-toggle-password" aria-label="Tampilkan password" class="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-slate-400 hover:text-slate-600">
               <Icon name="eye" size={17} />
             </button>
           </div>
         </div>
 
-        <button type="submit" id="app-login-submit" class="btn-primary h-10 w-full text-sm" disabled={misconfigured}>
+        <button type="submit" id="app-login-submit" class="btn-primary login-submit w-full text-sm" disabled={misconfigured}>
           <span id="app-login-spinner" class="hidden size-4 animate-spin rounded-full border-2 border-white border-t-transparent"></span>
           <span id="app-login-text">Masuk</span>
         </button>
       </form>
 
-      <p class="mt-6 text-center text-[12px] leading-relaxed text-slate-400">
+      <p class="mt-6 border-t border-slate-200 pt-5 text-[12px] text-slate-500 leading-relaxed">
         Setelah 5 percobaan gagal, login dikunci 5 menit.
       </p>
-    </div>
-  </div>
+  </LoginShell>
 </Layout>
 
 <script>

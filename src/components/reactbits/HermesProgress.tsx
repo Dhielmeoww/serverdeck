@@ -20,12 +20,12 @@ export default function HermesProgress() {
       label="" doneLabel="" errorLabel=""
       status={state.busy ? 'working' : state.outcome === 'done' ? 'done' : 'error'}
       pattern="sweep" grid={4} cellSize={3} gap={2}
-      color="#1B7A5C" doneColor="#1B7A5C" showTimer={false}
+      color="var(--color-chart)" doneColor="var(--color-chart)" showTimer={false}
     /></span>
     <ThoughtLine
       label="Hermes sedang bekerja" doneLabel={doneLabel}
       working={state.busy} elapsed={elapsed} steps={state.steps}
-      glyph="none" fontSize={13} color="#154F3F"
+      glyph="none" fontSize={13} color="var(--color-brand-800)"
     />
   </div>;
 }

@@ -1,0 +1,222 @@
+---
+import Icon from './Icon.astro';
+import { storageMode } from '../lib/config';
+import { loginEnabled } from '../lib/app-auth';
+
+const ready = storageMode() === 'database' && loginEnabled();
+---
+
+<section data-view-panel="mcp" class="hidden">
+  <div class="mb-5 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+    <div class="min-w-0">
+      <h1 class="text-[20px] font-bold tracking-tight text-slate-900">Akses MCP</h1>
+      <p class="mt-0.5 text-[13px] text-slate-500">Hubungkan Claude, Cursor, VS Code, atau klien MCP lain ke server tersimpan.</p>
+    </div>
+    {ready && <button type="button" id="mcp-new" class="btn-primary"><Icon name="plus" size={16} />Buat token</button>}
+  </div>
+
+  {!ready && (
+    <div class="card p-5">
+      <p class="text-[14px] font-semibold text-slate-900">Belum bisa dipakai</p>
+      <p class="mt-1.5 text-[13px] leading-relaxed text-slate-600">Akses MCP memakai koneksi SSH tersimpan, jadi membutuhkan mode database dan login web. Tambahkan di docker-compose.yml:</p>
+      <pre class="mt-3 overflow-x-auto rounded-lg bg-slate-950 p-3 font-mono text-[12px] leading-relaxed text-slate-200">environment:
+  - STORAGE_MODE=database
+  - SECURITY_ENABLELOGIN=true
+  - SECURITY_PASSWORD=password-login-web
+  - SECURITY_SECRET=string-acak-panjang
+volumes:
+  - ./serverdeck-data:/data</pre>
+    </div>
+  )}
+
+  {ready && (
+    <div>
+      <div id="mcp-created" class="mb-5 hidden card p-5">
+        <p class="text-[14px] font-semibold text-slate-900">Token dibuat</p>
+        <p class="mt-1 text-[13px] text-slate-600">Salin sekarang. Token tidak bisa ditampilkan lagi setelah halaman ini ditutup.</p>
+        <div class="mt-3 flex items-center gap-2">
+          <code id="mcp-token" class="min-w-0 flex-1 break-all rounded-lg bg-slate-100 px-3 py-2 font-mono text-[12px] text-slate-800"></code>
+          <button type="button" class="btn-secondary shrink-0" data-copy="mcp-token">Salin</button>
+        </div>
+        <label class="field-label mt-4" for="mcp-client">Cara menghubungkan</label>
+        <select id="mcp-client" class="field-input sm:max-w-xs">
+          <option value="claude-code">Claude Code</option>
+          <option value="claude-desktop">Claude Desktop</option>
+          <option value="cursor">Cursor</option>
+          <option value="vscode">VS Code</option>
+        </select>
+        <p id="mcp-where" class="mt-3 text-[12.5px] text-slate-600"></p>
+        <pre id="mcp-config" class="mt-2 overflow-x-auto rounded-lg bg-slate-950 p-3 font-mono text-[12px] leading-relaxed text-slate-200"></pre>
+        <div class="mt-3 flex gap-2">
+          <button type="button" class="btn-secondary" data-copy="mcp-config">Salin konfigurasi</button>
+          <button type="button" id="mcp-done" class="btn-secondary">Selesai</button>
+        </div>
+      </div>
+
+      <form id="mcp-form" class="mb-5 hidden card p-5">
+        <div class="grid gap-4 sm:grid-cols-2">
+          <div>
+            <label class="field-label" for="mcp-name">Nama</label>
+            <input id="mcp-name" class="field-input" maxlength="60" placeholder="Claude Code di laptop" required />
+          </div>
+          <div>
+            <label class="field-label" for="mcp-days">Masa berlaku</label>
+            <select id="mcp-days" class="field-input">
+              <option value="30">30 hari</option>
+              <option value="90" selected>90 hari</option>
+              <option value="365">1 tahun</option>
+              <option value="0">Tanpa batas</option>
+            </select>
+          </div>
+        </div>
+        <fieldset class="mt-4">
+          <legend class="field-label">Tingkat akses</legend>
+          <div class="grid gap-2 lg:grid-cols-3">
+            <label class="flex cursor-pointer gap-2.5 rounded-lg border border-slate-200 p-3 text-[13px]"><input type="radio" name="mcp-scope" value="read" checked class="mt-0.5" /><span><b>Baca</b><br /><span class="text-slate-500">Status server, insiden, daftar dan log container</span></span></label>
+            <label class="flex cursor-pointer gap-2.5 rounded-lg border border-slate-200 p-3 text-[13px]"><input type="radio" name="mcp-scope" value="manage" class="mt-0.5" /><span><b>Kelola container</b><br /><span class="text-slate-500">Ditambah start, stop, dan restart container</span></span></label>
+            <label class="flex cursor-pointer gap-2.5 rounded-lg border border-slate-200 p-3 text-[13px]"><input type="radio" name="mcp-scope" value="full" class="mt-0.5" /><span><b>Penuh</b><br /><span class="text-slate-500">Ditambah baca/tulis file dan menjalankan perintah apa pun sebagai user SSH</span></span></label>
+          </div>
+        </fieldset>
+        <fieldset class="mt-4">
+          <legend class="field-label">Server yang boleh diakses</legend>
+          <div id="mcp-servers" class="grid gap-1.5 sm:grid-cols-2"></div>
+        </fieldset>
+        <div class="mt-5 flex gap-2">
+          <button type="submit" class="btn-primary">Buat token</button>
+          <button type="button" id="mcp-cancel" class="btn-secondary">Batal</button>
+        </div>
+      </form>
+
+      <div class="mb-5 card overflow-hidden">
+        <p class="border-b border-slate-100 px-4 py-3 text-[14px] font-semibold text-slate-900">Token</p>
+        <div id="mcp-tokens"></div>
+      </div>
+      <div class="card overflow-hidden">
+        <p class="border-b border-slate-100 px-4 py-3 text-[14px] font-semibold text-slate-900">Pemanggilan terakhir</p>
+        <div id="mcp-log"></div>
+      </div>
+    </div>
+  )}
+</section>
+
+<script>
+  import { api, confirmAction, escapeHtml, formatRelative, ICON, onView, svg, toast } from '../lib/client';
+
+  interface Data {
+    tokens: { id: string; name: string; scope: string; connections: string[]; expiresAt: number | null; lastUsedAt: number | null }[];
+    log: { at: number; token: string; tool: string; server: string; detail: string; error: string | null }[];
+    connections: { id: string; label: string }[];
+  }
+  const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+  const SCOPE: Record<string, string> = { read: 'Baca', manage: 'Kelola container', full: 'Penuh' };
+  const empty = (text: string) => `<p class="px-4 py-10 text-center text-[13px] text-slate-400">${text}</p>`;
+  let token = '';
+  let connections: Data['connections'] = [];
+
+  function showConfig() {
+    const url = `${location.origin}/mcp`;
+    const auth = `Bearer ${token}`;
+    const [where, text] = ({
+      'claude-code': ['Jalankan di terminal:', `claude mcp add --transport http serverdeck ${url} --header "Authorization: ${auth}"`],
+      'claude-desktop': ['Settings → Developer → Edit Config, lalu mulai ulang Claude Desktop. Membutuhkan Node.js.', JSON.stringify({ mcpServers: { serverdeck: {
+        command: 'npx', args: ['-y', 'mcp-remote', url, '--header', 'Authorization:${AUTH}', ...(location.protocol === 'http:' ? ['--allow-http'] : [])], env: { AUTH: auth },
+      } } }, null, 2)],
+      cursor: ['Isi ~/.cursor/mcp.json:', JSON.stringify({ mcpServers: { serverdeck: { url, headers: { Authorization: auth } } } }, null, 2)],
+      vscode: ['Buka "MCP: Open User Configuration", lalu isi:', JSON.stringify({ servers: { serverdeck: { type: 'http', url, headers: { Authorization: auth } } } }, null, 2)],
+    } as Record<string, [string, string]>)[$<HTMLSelectElement>('mcp-client').value];
+    $('mcp-where').textContent = where;
+    $('mcp-config').textContent = text;
+  }
+
+  async function load() {
+    if (!$('mcp-tokens')) return;
+    let d: Data;
+    try {
+      d = await api<Data>('/api/mcp-tokens');
+    } catch (err: any) {
+      $('mcp-tokens').innerHTML = empty(escapeHtml(err.message));
+      return;
+    }
+    connections = d.connections;
+    const label = (id: string) => connections.find((c) => c.id === id)?.label;
+    $('mcp-tokens').innerHTML = d.tokens.map((t) => {
+      const expired = t.expiresAt !== null && t.expiresAt < Date.now();
+      const servers = t.connections.map(label).filter(Boolean).join(', ') || 'Tidak ada server yang tersisa';
+      return `<div class="flex items-center gap-3 border-b border-slate-100 px-4 py-3 last:border-0">
+        <div class="min-w-0 flex-1">
+          <p class="flex flex-wrap items-center gap-2 text-[13px] font-medium text-slate-900">${escapeHtml(t.name)}
+            <span class="badge ${t.scope === 'full' ? 'badge-amber' : 'badge-slate'}">${SCOPE[t.scope]}</span>${expired ? '<span class="badge badge-red">Kedaluwarsa</span>' : ''}</p>
+          <p class="mt-0.5 break-words text-[12px] text-slate-500">${escapeHtml(servers)}</p>
+          <p class="text-[12px] text-slate-400">${t.lastUsedAt ? `Dipakai ${formatRelative(t.lastUsedAt)}` : 'Belum pernah dipakai'} · ${t.expiresAt ? `berlaku sampai ${new Date(t.expiresAt).toLocaleDateString(document.documentElement.lang)}` : 'tanpa batas waktu'}</p>
+        </div>
+        <button type="button" data-revoke="${escapeHtml(t.id)}" class="icon-btn hover:bg-red-50 hover:text-red-600" title="Cabut token" aria-label="Cabut token ${escapeHtml(t.name)}">${svg(ICON.trash)}</button>
+      </div>`;
+    }).join('') || empty('Belum ada token.');
+    $('mcp-log').innerHTML = d.log.map((l) => `<div class="border-b border-slate-100 px-4 py-2.5 text-[12.5px] last:border-0">
+        <p class="flex flex-wrap gap-x-2 text-slate-800"><code class="font-mono font-medium">${escapeHtml(l.tool)}</code>${l.server ? `<span>${escapeHtml(l.server)}</span>` : ''}<span class="text-slate-400">${escapeHtml(l.token)} · ${formatRelative(l.at)}</span></p>
+        ${l.detail ? `<p class="mt-0.5 break-all font-mono text-[11.5px] text-slate-500">${escapeHtml(l.detail)}</p>` : ''}
+        ${l.error ? `<p class="mt-0.5 break-words text-red-600">${escapeHtml(l.error)}</p>` : ''}
+      </div>`).join('') || empty('Belum ada pemanggilan.');
+  }
+
+  function closeCreated() {
+    token = '';
+    $('mcp-token').textContent = $('mcp-config').textContent = '';
+    $('mcp-created').classList.add('hidden');
+  }
+
+  if ($('mcp-form')) {
+    $('mcp-new').addEventListener('click', async () => {
+      await load();
+      $('mcp-servers').innerHTML = connections.map((c) => `<label class="flex items-center gap-2 text-[13px] text-slate-700"><input type="checkbox" value="${escapeHtml(c.id)}" />${escapeHtml(c.label)}</label>`).join('')
+        || '<p class="text-[13px] text-slate-500">Belum ada koneksi dengan password atau key tersimpan. Centang "Simpan koneksi ini" saat login SSH.</p>';
+      closeCreated();
+      $('mcp-form').classList.remove('hidden');
+      $('mcp-name').focus();
+    });
+    $('mcp-cancel').addEventListener('click', () => $('mcp-form').classList.add('hidden'));
+    $('mcp-done').addEventListener('click', closeCreated);
+    $('mcp-client').addEventListener('change', showConfig);
+    $('mcp-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        const res = await api<{ token: string }>('/api/mcp-tokens', {
+          action: 'create',
+          name: $<HTMLInputElement>('mcp-name').value,
+          days: Number($<HTMLSelectElement>('mcp-days').value),
+          scope: document.querySelector<HTMLInputElement>('[name="mcp-scope"]:checked')!.value,
+          connections: [...document.querySelectorAll<HTMLInputElement>('#mcp-servers input:checked')].map((i) => i.value),
+        });
+        token = res.token;
+        $('mcp-token').textContent = token;
+        showConfig();
+        $<HTMLFormElement>('mcp-form').reset();
+        $('mcp-form').classList.add('hidden');
+        $('mcp-created').classList.remove('hidden');
+        load();
+      } catch (err: any) {
+        toast(err.message, 'error');
+      }
+    });
+    document.querySelector('[data-view-panel="mcp"]')!.addEventListener('click', async (e) => {
+      const el = e.target as HTMLElement;
+      const copy = el.closest<HTMLElement>('[data-copy]')?.dataset.copy;
+      if (copy) {
+        const source = $(copy);
+        // Clipboard API tidak ada di HTTP biasa: pilih teksnya supaya bisa disalin manual.
+        await navigator.clipboard?.writeText(source.textContent!).then(() => toast('Disalin', 'success')).catch(() => {});
+        if (!navigator.clipboard) {
+          getSelection()!.selectAllChildren(source);
+          toast('Tekan Ctrl+C untuk menyalin', 'info');
+        }
+        return;
+      }
+      const id = el.closest<HTMLElement>('[data-revoke]')?.dataset.revoke;
+      if (!id) return;
+      if (!(await confirmAction({ title: 'Cabut token ini?', message: 'Klien yang memakainya langsung kehilangan akses.', okText: 'Cabut' }))) return;
+      await api('/api/mcp-tokens', { action: 'delete', id }).catch((err) => toast(err.message, 'error'));
+      load();
+    });
+  }
+  onView('mcp', load);
+</script>

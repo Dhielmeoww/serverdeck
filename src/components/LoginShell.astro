@@ -1,0 +1,73 @@
+---
+/** Tata letak dua kolom untuk login web dan login SSH: form di kiri, isi ServerDeck di kanan (layar lebar saja). */
+import Icon from './Icon.astro';
+import LanguagePicker from './LanguagePicker.astro';
+import ThemePicker from './ThemePicker.astro';
+import LoginBackdrop from './reactbits/LoginBackdrop';
+import HeadingBlur from './reactbits/HeadingBlur';
+
+interface Props {
+  title: string;
+  subtitle: string;
+}
+const { title, subtitle } = Astro.props;
+
+const features = [
+  { icon: 'container', title: 'Docker', text: 'Container, image, volume, log, dan konsol' },
+  { icon: 'activity', title: 'Monitoring', text: 'CPU, RAM, disk, dan alert ke Telegram atau Discord' },
+  { icon: 'workflow', title: 'Pipelines', text: 'Rangkaian perintah untuk deploy, SSL, dan pembersihan' },
+  { icon: 'bot', title: 'Akses MCP', text: 'Kelola server dari Claude, Cursor, atau VS Code' },
+] as const;
+---
+
+<div class="login-shell relative grid min-h-screen w-full bg-slate-50 lg:grid-cols-2">
+  <div class="login-grid pointer-events-none absolute inset-0" aria-hidden="true"></div>
+
+  <div class="absolute right-4 top-4 z-20 flex gap-1"><LanguagePicker /><ThemePicker /></div>
+
+  <main class="relative flex items-center justify-center px-6 py-10">
+    <div class="w-full max-w-sm">
+      <div class="mb-9 flex items-center gap-3">
+        <span class="login-mark inline-flex size-10 items-center justify-center rounded-xl text-on-accent">
+          <Icon name="terminal" size={20} stroke={2.2} />
+        </span>
+        <span class="text-[19px] font-semibold tracking-tight text-slate-900">ServerDeck</span>
+      </div>
+      <div role="heading" aria-level="1"><HeadingBlur client:visible text={title} className="text-[24px] font-bold tracking-tight text-slate-900" /></div>
+      <p class="mb-7 mt-1 text-[14px] text-slate-500">{subtitle}</p>
+      <slot />
+    </div>
+  </main>
+
+  <aside class="login-aside relative hidden items-center justify-center overflow-hidden border-l border-brand-100 px-10 py-10 lg:flex">
+    <LoginBackdrop client:media="(min-width: 1024px)" />
+    <div class="relative w-full max-w-md">
+      <h2 class="text-[24px] font-bold tracking-tight text-slate-900">Kelola server lewat SSH</h2>
+      <p class="mt-2 text-[15px] leading-relaxed text-slate-600">File, terminal, dan layanan di server Linux dan Windows, dari satu halaman web.</p>
+      <ul class="mt-7 space-y-3">
+        {features.map((f) => (
+          <li class="flex items-center gap-4 rounded-xl border border-slate-200/70 bg-white/75 p-4 shadow-sm backdrop-blur-sm">
+            <span class="inline-flex size-10 shrink-0 items-center justify-center rounded-lg bg-brand-100 text-brand-700"><Icon name={f.icon} size={20} /></span>
+            <span class="min-w-0">
+              <span class="block text-[14.5px] font-semibold text-slate-900">{f.title}</span>
+              <span class="block text-[13px] text-slate-500">{f.text}</span>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  </aside>
+</div>
+
+<style is:global>
+  .login-grid {
+    background-image: linear-gradient(to right, color-mix(in srgb, var(--color-slate-900) 5%, transparent) 1px, transparent 1px), linear-gradient(to bottom, color-mix(in srgb, var(--color-slate-900) 5%, transparent) 1px, transparent 1px);
+    background-size: 32px 32px;
+  }
+  .login-aside { background: linear-gradient(135deg, color-mix(in srgb, var(--color-brand-100) 75%, transparent), color-mix(in srgb, var(--color-brand-50) 55%, transparent)); }
+  .login-mark,
+  .login-shell .login-submit { background-image: linear-gradient(120deg, var(--color-brand-fill), var(--color-accent-end)); }
+  .login-shell .login-submit { height: 44px; box-shadow: 0 6px 16px -6px color-mix(in srgb, var(--color-brand-fill) 55%, transparent); }
+  .login-shell .login-submit:hover:not(:disabled) { filter: brightness(1.08); }
+  .login-shell .login-submit:focus-visible { outline: 2px solid var(--color-brand-600); outline-offset: 2px; }
+</style>

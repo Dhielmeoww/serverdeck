@@ -174,7 +174,7 @@ function renderTable() {
         return `
           <tr data-id="${escapeHtml(c.id)}" class="cursor-pointer border-b border-slate-100 last:border-0 hover:bg-slate-50/70">
             <td class="px-4 py-2.5">
-              <p class="max-w-[16rem] truncate font-medium text-slate-900">${escapeHtml(c.name)}</p>
+              <p translate="no" class="max-w-[16rem] truncate font-medium text-slate-900">${escapeHtml(c.name)}</p>
               <p class="font-mono text-[11px] text-slate-400">${shortId(c.id)}</p>
             </td>
             <td class="px-4 py-2.5">${stateBadge(c.state, c.status)}<p class="mt-0.5 text-[11.5px] text-slate-400">${escapeHtml(c.status)}</p></td>
@@ -345,7 +345,7 @@ async function runContainerAction(id: string, name: string, action: string) {
   renderDetailActions();
   try {
     await api('/api/docker/containers', { id, action });
-    toast(`${name} ${ACTION_LABEL[action] || action}`, 'success');
+    toast(`Container ${name} ${ACTION_LABEL[action] || action}`, 'success');
   } catch (err: any) {
     toast(err.message, 'error', 6000);
   } finally {
@@ -634,7 +634,7 @@ function kv(label: string, value: string, mono = false) {
 const card = (title: string, content: string, extra = '') =>
   `<div class="card p-4 ${extra}"><p class="mb-1 text-[13.5px] font-semibold text-slate-900">${title}</p>${content}</div>`;
 
-const fmtDate = (s?: string) => (!s || s.startsWith('0001') ? '' : new Date(s).toLocaleString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }));
+const fmtDate = (s?: string) => (!s || s.startsWith('0001') ? '' : new Date(s).toLocaleString(document.documentElement.lang, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }));
 
 let envRevealed = false;
 

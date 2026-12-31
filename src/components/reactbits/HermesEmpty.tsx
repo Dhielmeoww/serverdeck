@@ -1,5 +1,5 @@
 import { MotionConfig } from 'motion/react';
-import BlurText from './BlurText';
+import HeadingBlur from './HeadingBlur';
 import SpotlightCard from './SpotlightCard';
 
 /**
@@ -10,12 +10,12 @@ export default function HermesEmpty({ suggestions }: { suggestions: string[] }) 
   return (
     <MotionConfig reducedMotion="user">
       <div className="hm-empty-content mx-auto flex max-w-lg flex-col items-center pt-2 text-center sm:pt-8">
-        <span className="hm-empty-icon mb-3 inline-flex size-12 items-center justify-center rounded-full bg-slate-900 text-white">
+        <span className="hm-empty-icon mb-3 inline-flex size-12 items-center justify-center rounded-full bg-slate-900 text-on-accent">
           <svg className="size-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z" />
           </svg>
         </span>
-        <BlurText text="Perintahkan Hermes" delay={80} animateBy="words" direction="top" className="hm-empty-title justify-center text-[15px] font-semibold text-slate-900" />
+        <HeadingBlur text="Perintahkan Hermes" align="justify-center" className="hm-empty-title text-[15px] font-semibold text-slate-900" />
         <p className="hm-empty-description mt-1 text-[13px] leading-relaxed text-slate-500">Hermes berjalan di server ini dan memakai tool-nya sendiri untuk mengerjakan permintaanmu.</p>
         <details className="hm-mobile-suggestions sm:hidden">
           <summary>Contoh permintaan</summary>

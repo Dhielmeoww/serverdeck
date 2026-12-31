@@ -73,7 +73,7 @@ export function formatRelative(timestamp: number): string {
   if (min < 60) return `${min} menit lalu`;
   const hours = Math.round(min / 60);
   if (hours < 24) return `${hours} jam lalu`;
-  return new Date(timestamp).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+  return new Date(timestamp).toLocaleDateString(document.documentElement.lang, { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
 /** Label user@host dari header aplikasi. */

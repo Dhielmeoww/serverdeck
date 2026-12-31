@@ -89,6 +89,28 @@ const MIGRATIONS: string[] = [
      last_error      TEXT,
      created_at      INTEGER NOT NULL
    );`,
+
+  // 3: akses MCP. Token hanya disimpan sebagai hash; log mencatat setiap pemanggilan.
+  `CREATE TABLE mcp_tokens (
+     id              TEXT PRIMARY KEY,
+     name            TEXT NOT NULL,
+     token_hash      TEXT NOT NULL UNIQUE,
+     scope           TEXT NOT NULL CHECK (scope IN ('read', 'manage', 'full')),
+     connections     TEXT NOT NULL,
+     expires_at      INTEGER,
+     last_used_at    INTEGER,
+     created_at      INTEGER NOT NULL
+   );
+
+   CREATE TABLE mcp_log (
+     id              INTEGER PRIMARY KEY AUTOINCREMENT,
+     at              INTEGER NOT NULL,
+     token_name      TEXT NOT NULL,
+     tool            TEXT NOT NULL,
+     server          TEXT NOT NULL DEFAULT '',
+     detail          TEXT NOT NULL DEFAULT '',
+     error           TEXT
+   );`,
 ];
 
 export function getDb(): DatabaseSync {
@@ -294,6 +316,7 @@ export function databaseInfo() {
       { name: 'pipelines', label: 'Pipeline', rows: count('pipelines') },
       { name: 'monitor_targets', label: 'Server dipantau', rows: count('monitor_targets') },
       { name: 'monitor_incidents', label: 'Insiden', rows: count('monitor_incidents') },
+      { name: 'mcp_tokens', label: 'Token MCP', rows: count('mcp_tokens') },
     ],
     runs,
     secrets: (d.prepare('SELECT COUNT(*) AS n FROM connections WHERE secret_enc IS NOT NULL').get() as { n: number }).n,

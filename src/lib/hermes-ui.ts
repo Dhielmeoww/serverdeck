@@ -407,7 +407,7 @@ function renderMarkdown(text: string): string {
 
 function messageHtml(m: Message, index: number): string {
   if (m.role === 'user') {
-    return `<div class="flex justify-end"><div class="max-w-[88%] whitespace-pre-wrap break-words rounded-2xl rounded-br-md bg-brand-600 px-3.5 py-2 text-[14px] leading-relaxed text-white sm:max-w-[85%] sm:px-4 sm:py-2.5 sm:text-[13.5px]">${escapeHtml(m.text)}</div></div>`;
+    return `<div class="flex justify-end"><div translate="no" class="max-w-[88%] whitespace-pre-wrap break-words rounded-2xl rounded-br-md bg-brand-fill px-3.5 py-2 text-[14px] leading-relaxed text-on-accent sm:max-w-[85%] sm:px-4 sm:py-2.5 sm:text-[13.5px]">${escapeHtml(m.text)}</div></div>`;
   }
   const tools = m.tools.length
     ? `<div class="mb-2 space-y-1">${m.tools.map((t) => `

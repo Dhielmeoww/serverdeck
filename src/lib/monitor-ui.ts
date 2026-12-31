@@ -36,7 +36,7 @@ const RULES: { id: RuleId; label: string; unit: string }[] = [
 ];
 
 const maxDisk = (s: Snapshot) => [...s.disks].sort((a, b) => b.percent - a.percent)[0];
-const clock = (t: number) => new Date(t).toLocaleString('id-ID', hours > 24 ? { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' } : { hour: '2-digit', minute: '2-digit' });
+const clock = (t: number) => new Date(t).toLocaleString(document.documentElement.lang, hours > 24 ? { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' } : { hour: '2-digit', minute: '2-digit' });
 
 // ---------- Kartu server ----------
 
@@ -55,7 +55,7 @@ function meter(label: string, value: number, limit: number) {
   return `<div>
     <div class="flex justify-between text-[11.5px]"><span class="text-slate-500">${label}</span><span class="font-semibold tabular-nums ${over ? 'text-red-700' : 'text-slate-800'}">${Math.round(value)}%</span></div>
     <div class="mt-1 h-1.5 overflow-hidden rounded-full ${over ? 'bg-red-100' : 'bg-brand-100'}" role="meter" aria-label="${label}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(value)}">
-      <div class="h-full rounded-full" style="width:${Math.min(100, value).toFixed(1)}%;background:${over ? '#d03b3b' : '#1B7A5C'}"></div>
+      <div class="h-full rounded-full" style="width:${Math.min(100, value).toFixed(1)}%;background:${over ? '#d03b3b' : 'var(--color-chart)'}"></div>
     </div></div>`;
 }
 
@@ -111,12 +111,12 @@ function chart(metric: Metric, title: string, limit: number, h: History) {
         <div class="flex h-28 w-7 shrink-0 flex-col justify-between text-right text-[10px] tabular-nums text-slate-400"><span>100%</span><span>50%</span><span>0%</span></div>
         <div class="relative min-w-0 flex-1" data-plot>
           <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" class="h-28 w-full overflow-visible" role="img" aria-label="${title}, ${hours} jam terakhir${peak === null ? '' : `, puncak ${Math.round(peak)}%`}">
-            ${[0, 50, 100].map((v) => `<line x1="0" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="#f1f5f9" vector-effect="non-scaling-stroke"/>`).join('')}
-            <line x1="0" x2="${W}" y1="${y(limit)}" y2="${y(limit)}" stroke="#94a3b8" stroke-dasharray="3 3" vector-effect="non-scaling-stroke"/>
-            <path d="${path}" fill="none" stroke="#1B7A5C" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
+            ${[0, 50, 100].map((v) => `<line x1="0" x2="${W}" y1="${y(v)}" y2="${y(v)}" style="stroke:var(--color-slate-100)" vector-effect="non-scaling-stroke"/>`).join('')}
+            <line x1="0" x2="${W}" y1="${y(limit)}" y2="${y(limit)}" style="stroke:var(--color-slate-400)" stroke-dasharray="3 3" vector-effect="non-scaling-stroke"/>
+            <path d="${path}" fill="none" style="stroke:var(--color-chart)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
           </svg>
           <span data-cursor class="pointer-events-none absolute inset-y-0 hidden w-px bg-slate-400"></span>
-          <span data-tip class="pointer-events-none absolute -top-7 z-10 hidden -translate-x-1/2 whitespace-nowrap rounded-md bg-slate-900 px-2 py-1 text-[11px] font-medium text-white"></span>
+          <span data-tip class="pointer-events-none absolute -top-7 z-10 hidden -translate-x-1/2 whitespace-nowrap rounded-md bg-slate-900 px-2 py-1 text-[11px] font-medium text-on-accent"></span>
           ${h.samples.length ? '' : '<p class="absolute inset-0 flex items-center justify-center text-[12px] text-slate-400">Belum ada data</p>'}
           <div class="mt-1.5 flex justify-between text-[10.5px] text-slate-400"><span>${clock(h.from)}</span><span>batas alert ${limit}%</span><span>sekarang</span></div>
         </div>

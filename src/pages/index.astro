@@ -7,9 +7,11 @@ import DockerView from '../components/DockerView.astro';
 import HermesView from '../components/HermesView.astro';
 import DataView from '../components/DataView.astro';
 import MonitorView from '../components/MonitorView.astro';
+import McpView from '../components/McpView.astro';
 import LakehouseView from '../components/LakehouseView.astro';
-import LoginBackdrop from '../components/reactbits/LoginBackdrop';
-import HeadingBlur from '../components/reactbits/HeadingBlur';
+import LanguagePicker from '../components/LanguagePicker.astro';
+import ThemePicker from '../components/ThemePicker.astro';
+import LoginShell from '../components/LoginShell.astro';
 import { storageMode } from '../lib/config';
 import { loginEnabled } from '../lib/app-auth';
 // Terminal bawah memakai xterm.js (CSS harus di-import statis agar ikut di-bundle).
@@ -45,6 +47,7 @@ const views = [
   { id: 'monitor', label: 'Monitoring', icon: 'activity' },
   { id: 'lakehouse', label: 'Data Lakehouse', icon: 'layers' },
   { id: 'hermes', label: 'Hermes Agent', icon: 'bot' },
+  { id: 'mcp', label: 'Akses MCP', icon: 'lock' },
   { id: 'storage', label: 'Storage', icon: 'hardDrive' },
   { id: 'data', label: 'Data', icon: 'database' },
 ] as const;
@@ -80,18 +83,9 @@ const permRows = [
     </div>
 
     <!-- ============ SIGN IN ============ -->
-    <div id="unauth-view" class="relative hidden min-h-screen items-center justify-center overflow-hidden bg-slate-50 px-4 py-10">
-      <LoginBackdrop client:idle />
-      <div class="relative w-full max-w-sm">
-        <div class="mb-8 text-center">
-          <span class="mx-auto mb-5 inline-flex size-12 items-center justify-center rounded-xl bg-brand-600 text-white">
-            <Icon name="terminal" size={24} stroke={2.2} />
-          </span>
-          <div role="heading" aria-level="1"><HeadingBlur client:visible text="Sign in to ServerDeck" className="text-[22px] font-bold text-slate-900" /></div>
-          <p class="mt-1 text-[13px] text-slate-500">Kelola file, izin akses, dan terminal server remote lewat SSH.</p>
-        </div>
-
-        <form id="login-form" class="space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+    <div id="unauth-view" class="hidden">
+      <LoginShell title="Hubungkan server" subtitle="Masukkan login SSH server yang ingin dikelola.">
+        <form id="login-form" class="space-y-4">
           <div id="login-error-msg" class="hidden gap-2.5 rounded-lg border border-red-100 bg-red-50 px-3 py-2.5 text-[13px] text-red-700"></div>
 
           <div id="saved-presets-container" class="hidden">
@@ -166,7 +160,7 @@ const permRows = [
             </span>
           </label>
 
-          <button type="submit" id="btn-submit-login" class="btn-primary h-10 w-full text-sm">
+          <button type="submit" id="btn-submit-login" class="btn-primary login-submit w-full text-sm">
             <span id="login-spinner" class="hidden size-4 animate-spin rounded-full border-2 border-white border-t-transparent"></span>
             <span id="login-btn-text">Connect</span>
           </button>
@@ -183,7 +177,7 @@ const permRows = [
             <button type="button" class="app-logout-btn font-medium text-brand-700 hover:underline">Keluar aplikasi</button>
           </p>
         )}
-      </div>
+      </LoginShell>
     </div>
 
     <!-- ============ APP SHELL ============ -->
@@ -192,7 +186,7 @@ const permRows = [
 
       <aside id="app-sidebar" class="fixed inset-y-0 left-0 z-50 flex w-64 -translate-x-full flex-col border-r border-slate-200 bg-white transition-transform duration-200 lg:translate-x-0">
         <div class="flex h-16 shrink-0 items-center gap-2.5 border-b border-slate-100 px-5">
-          <span class="inline-flex size-9 shrink-0 items-center justify-center rounded-lg bg-brand-600 text-white">
+          <span class="inline-flex size-9 shrink-0 items-center justify-center rounded-lg bg-brand-fill text-on-accent">
             <Icon name="terminal" size={18} stroke={2.2} />
           </span>
           <div class="min-w-0">
@@ -262,6 +256,9 @@ const permRows = [
             <Icon name="terminal" size={16} />
             <span class="hidden sm:inline">Terminal</span>
           </button>
+
+          <LanguagePicker />
+          <ThemePicker />
 
           <button type="button" id="btn-disconnect" class="icon-btn size-9 hover:bg-red-50 hover:text-red-600" title="Disconnect" aria-label="Disconnect">
             <Icon name="logout" size={18} />
@@ -346,6 +343,7 @@ const permRows = [
             <DockerView />
             <MonitorView />
             <LakehouseView />
+            <McpView />
             <HermesView />
             <StorageView />
             <DataView />
@@ -365,7 +363,7 @@ const permRows = [
           </div>
           <div class="ml-auto flex items-center gap-1">
             <span id="term-status" class="mr-1 hidden text-[12px] text-slate-500 sm:inline"></span>
-            <button type="button" id="btn-term-reconnect" class="hidden h-7 rounded-md bg-brand-600 px-2.5 text-[12px] font-medium text-white transition hover:bg-brand-700">Sambungkan lagi</button>
+            <button type="button" id="btn-term-reconnect" class="hidden h-7 rounded-md bg-brand-fill px-2.5 text-[12px] font-medium text-on-accent transition hover:bg-brand-fill-hover">Sambungkan lagi</button>
             <button type="button" id="btn-term-cd" class="h-7 rounded-md px-2 text-[12px] text-slate-400 transition hover:bg-slate-800 hover:text-slate-100" title="Pindah (cd) ke folder yang dibuka di File Manager">cd ke folder ini</button>
             <button type="button" id="btn-clear-terminal" class="h-7 rounded-md px-2 text-[12px] text-slate-400 transition hover:bg-slate-800 hover:text-slate-100">Clear</button>
             <button type="button" id="btn-close-terminal" class="inline-flex size-7 items-center justify-center rounded-md text-slate-400 transition hover:bg-slate-800 hover:text-slate-100" aria-label="Tutup terminal">
@@ -402,7 +400,7 @@ const permRows = [
           </button>
         </div>
 
-        <textarea id="editor-content" spellcheck="false" class="flex-1 resize-none bg-slate-950 p-5 font-mono text-[12.5px] leading-relaxed text-slate-100 outline-none selection:bg-brand-700 selection:text-white"></textarea>
+        <textarea id="editor-content" spellcheck="false" class="flex-1 resize-none bg-slate-950 p-5 font-mono text-[12.5px] leading-relaxed text-slate-100 outline-none selection:bg-brand-fill-hover selection:text-on-accent"></textarea>
 
         <div class="flex items-center justify-between border-t border-slate-100 px-5 py-2 font-mono text-[11.5px] text-slate-500">
           <span id="editor-stat-chars">0 baris</span>
@@ -644,7 +642,7 @@ const permRows = [
   }
 
   // ---------- Navigasi view (File Manager / Pipelines / Storage) ----------
-  const VIEW_TITLES = { files: 'File Manager', pipelines: 'Pipelines', docker: 'Docker', monitor: 'Monitoring', lakehouse: 'Data Lakehouse', hermes: 'Hermes Agent', storage: 'Storage', data: 'Data' };
+  const VIEW_TITLES = { files: 'File Manager', pipelines: 'Pipelines', docker: 'Docker', monitor: 'Monitoring', lakehouse: 'Data Lakehouse', mcp: 'Akses MCP', hermes: 'Hermes Agent', storage: 'Storage', data: 'Data' };
   let currentView = 'files';
 
   function viewFromHash() {
@@ -994,7 +992,7 @@ const permRows = [
 
   function formatDate(timestamp) {
     if (!timestamp) return '—';
-    return new Date(timestamp).toLocaleString('id-ID', {
+    return new Date(timestamp).toLocaleString(document.documentElement.lang, {
       year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit',
     });
   }
@@ -1073,7 +1071,7 @@ const permRows = [
         <td class="px-4 py-2.5">
           <button type="button" data-action="open" class="flex max-w-full items-center gap-3 text-left font-medium text-slate-800 hover:text-brand-700">
             ${getFileIcon(item)}
-            <span class="truncate">${escapeHtml(item.name)}</span>
+            <span translate="no" class="truncate">${escapeHtml(item.name)}</span>
           </button>
         </td>
         <td class="hidden px-4 py-2.5 text-slate-500 sm:table-cell">${item.isDirectory ? '—' : formatBytes(item.size)}</td>
